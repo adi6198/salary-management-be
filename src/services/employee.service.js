@@ -11,7 +11,25 @@ const validateAssociationsExist = async (data, transaction, excludeEmployeeId = 
   const promises = [];
 
   if (data.department_id) {
-    promises.push(Department.findByPk(data.department_id, { transaction }));
+    promises.push(Department.findOne({
+      where: {
+        id: data.department_id,
+        is_active: true,
+      },
+      attributes: ['id'],
+      transaction,
+    }));
+  }
+
+  if (data.job_title_id) {
+    promises.push(JobTitle.findOne({
+      where: {
+        id: data.job_title_id,
+        is_active: true,
+      },
+      attributes: ['id'],
+      transaction,
+    }));
   }
 
   if (data.email) {
@@ -22,14 +40,10 @@ const validateAssociationsExist = async (data, transaction, excludeEmployeeId = 
     promises.push(Employee.findOne({ where: whereClause, attributes: ['id'], transaction }));
   }
 
-  if (data.job_title_id) {
-    promises.push(JobTitle.findByPk(data.job_title_id, { transaction }));
-  }
 
 
   if (promises.length > 0) {
-    const [department, employee, jobTitle] = await Promise.all(promises);
-
+    const [department, jobTitle, employee = null] = await Promise.all(promises);
     if (!department) {
       throw new NotFoundError('Department not found');
     }

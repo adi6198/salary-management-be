@@ -42,10 +42,18 @@ describe('Employee Service', () => {
           employee_code: 'EMP-41'
         });
       });
-
-      // Mock department and job title lookups to succeed
-      jest.spyOn(Department, 'findByPk').mockResolvedValue({ id: '8a9f0e2b-7c3d-4e5f-8a9b-0c1d2e3f4a5b' });
-      jest.spyOn(JobTitle, 'findByPk').mockResolvedValue({ id: '9b0f1e3c-8d4e-5f6a-9b0c-1d2e3f4a5b6c' });
+      jest.spyOn(Department, 'findOne').mockImplementation((options) => {
+        if (options && options.where && options.where.id) {
+          return Promise.resolve({ id: '8a9f0e2b-7c3d-4e5f-8a9b-0c1d2e3f4a5b' });
+        }
+        return Promise.resolve(null);
+      });
+      jest.spyOn(JobTitle, 'findOne').mockImplementation((options) => {
+        if (options && options.where && options.where.id) {
+          return Promise.resolve({ id: '9b0f1e3c-8d4e-5f6a-9b0c-1d2e3f4a5b6c' });
+        }
+        return Promise.resolve(null);
+      });
 
       const mockCreatedEmployee = {
         id: 'uuid-1234',
@@ -85,9 +93,15 @@ describe('Employee Service', () => {
         salary_usd: 85000.00,
         employment_type: 'FULL_TIME'
       };
-
-      jest.spyOn(Department, 'findByPk').mockResolvedValue(null);
-      jest.spyOn(JobTitle, 'findByPk').mockResolvedValue({ id: '9b0f1e3c-8d4e-5f6a-9b0c-1d2e3f4a5b6c' });
+      jest.spyOn(Department, 'findOne').mockImplementation((options) => {
+        return Promise.resolve(null);
+      });
+      jest.spyOn(JobTitle, 'findOne').mockImplementation((options) => {
+        if (options && options.where && options.where.id) {
+          return Promise.resolve({ id: '9b0f1e3c-8d4e-5f6a-9b0c-1d2e3f4a5b6c' });
+        }
+        return Promise.resolve(null);
+      });
 
       await expect(employeeService.createEmployee(payload))
         .rejects
@@ -113,8 +127,16 @@ describe('Employee Service', () => {
         employment_type: 'FULL_TIME'
       };
 
-      jest.spyOn(Department, 'findByPk').mockResolvedValue({ id: '8a9f0e2b-7c3d-4e5f-8a9b-0c1d2e3f4a5b' });
-      jest.spyOn(JobTitle, 'findByPk').mockResolvedValue(null);
+      jest.spyOn(Department, 'findOne').mockImplementation((options) => {
+        if (options && options.where && options.where.id) {
+          return Promise.resolve({ id: '8a9f0e2b-7c3d-4e5f-8a9b-0c1d2e3f4a5b' });
+        }
+        return Promise.resolve(null);
+      });
+      jest.spyOn(JobTitle, 'findOne').mockImplementation((options) => {
+        return Promise.resolve(null);
+      });
+
 
       await expect(employeeService.createEmployee(payload))
         .rejects
@@ -139,10 +161,18 @@ describe('Employee Service', () => {
         salary_usd: 85000.00,
         employment_type: 'FULL_TIME'
       };
-
-      // Mock department and job title lookups to succeed
-      jest.spyOn(Department, 'findByPk').mockResolvedValue({ id: '8a9f0e2b-7c3d-4e5f-8a9b-0c1d2e3f4a5b' });
-      jest.spyOn(JobTitle, 'findByPk').mockResolvedValue({ id: '9b0f1e3c-8d4e-5f6a-9b0c-1d2e3f4a5b6c' });
+      jest.spyOn(Department, 'findOne').mockImplementation((options) => {
+        if (options && options.where && options.where.id) {
+          return Promise.resolve({ id: '8a9f0e2b-7c3d-4e5f-8a9b-0c1d2e3f4a5b' });
+        }
+        return Promise.resolve(null);
+      });
+      jest.spyOn(JobTitle, 'findOne').mockImplementation((options) => {
+        if (options && options.where && options.where.id) {
+          return Promise.resolve({ id: '9b0f1e3c-8d4e-5f6a-9b0c-1d2e3f4a5b6c' });
+        }
+        return Promise.resolve(null);
+      });
 
       // Mock finding an existing employee by email
       jest.spyOn(Employee, 'findOne').mockImplementation((options) => {
@@ -282,7 +312,13 @@ describe('Employee Service', () => {
         update: jest.fn()
       };
       jest.spyOn(Employee, 'findByPk').mockResolvedValue(mockEmployeeInstance);
-      jest.spyOn(Department, 'findByPk').mockResolvedValue(null);
+      
+      jest.spyOn(Department, 'findOne').mockImplementation((options) => {
+        if (options && options.where && options.where.id) {
+          return Promise.resolve({ id: '8a9f0e2b-7c3d-4e5f-8a9b-0c1d2e3f4a5b' });
+        }
+        return Promise.resolve(null);
+      });
 
       await expect(employeeService.updateEmployee('uuid-1234', { department_id: 'invalid-dept', changeReason: 'Change dept' }))
         .rejects
@@ -296,7 +332,13 @@ describe('Employee Service', () => {
         update: jest.fn()
       };
       jest.spyOn(Employee, 'findByPk').mockResolvedValue(mockEmployeeInstance);
-      jest.spyOn(JobTitle, 'findByPk').mockResolvedValue(null);
+
+      jest.spyOn(JobTitle, 'findOne').mockImplementation((options) => {
+        if (options && options.where && options.where.id) {
+          return Promise.resolve({ id: '9b0f1e3c-8d4e-5f6a-9b0c-1d2e3f4a5b6c' });
+        }
+        return Promise.resolve(null);
+      });
 
       await expect(employeeService.updateEmployee('uuid-1234', { job_title_id: 'invalid-job', changeReason: 'Change job' }))
         .rejects

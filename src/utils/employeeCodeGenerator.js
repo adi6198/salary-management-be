@@ -5,9 +5,6 @@
  * @returns {Promise<string>} Next employee code
  */
 async function generateNextEmployeeCode(EmployeeModel, transaction = null) {
-  // To correctly find the maximum numeric employee code suffix (e.g. 10000 > 9999),
-  // we order by code length first, and then descending by the code itself.
-  // This is safe since the prefix 'EMP-' has a fixed length.
   const lastEmployee = await EmployeeModel.findOne({
     attributes: ['employee_code'],
     order: [

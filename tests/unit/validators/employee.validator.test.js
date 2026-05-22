@@ -152,14 +152,23 @@ describe('Employee Validator', () => {
       expect(errors.employee_code).toBe('Employee code cannot be modified');
     });
 
+    it('should fail if email is provided in update payload', () => {
+      const errors = validateUpdateEmployee({
+        email: 'john.doe@example.com',
+        changeReason: 'Updated email'
+      });
+      expect(errors).toBeDefined();
+      expect(errors.email).toBe('Email cannot be modified');
+    });
+
     it('should validate updated fields if they are provided', () => {
       const errors = validateUpdateEmployee({
-        email: 'invalid-email',
+        gender: 'UNKNOWN',
         salary_local: -10,
         changeReason: 'Mistaken update'
       });
       expect(errors).toBeDefined();
-      expect(errors.email).toBe('Invalid email format');
+      expect(errors.gender).toBe('Gender must be one of: MALE, FEMALE, OTHER, PREFER_NOT_TO_SAY');
       expect(errors.salary_local).toBe('Local salary must be a positive number');
     });
   });

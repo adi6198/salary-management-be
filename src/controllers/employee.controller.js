@@ -9,6 +9,7 @@ const createEmployee = async (req, res, next) => {
     const employee = await employeeService.createEmployee(req.body);
     return sendSuccess(res, employee, null, 201);
   } catch (error) {
+    console.error('Error in creating employee', error);
     next(error);
   }
 };
@@ -26,6 +27,7 @@ const getEmployees = async (req, res, next) => {
       200
     );
   } catch (error) {
+    console.error('Error in fetching employees', error);
     next(error);
   }
 };
@@ -38,6 +40,7 @@ const getEmployeeById = async (req, res, next) => {
     const employee = await employeeService.getEmployeeById(req.params.id);
     return sendSuccess(res, employee, null, 200);
   } catch (error) {
+    console.error('Error in fetching employee by id', error);
     next(error);
   }
 };
@@ -50,6 +53,7 @@ const updateEmployee = async (req, res, next) => {
     const employee = await employeeService.updateEmployee(req.params.id, req.body);
     return sendSuccess(res, employee, null, 200);
   } catch (error) {
+    console.error('Error in updating employee by id', error);
     next(error);
   }
 };

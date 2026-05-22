@@ -2,31 +2,43 @@ const { Op } = require('sequelize');
 const { Employee, Department, JobTitle } = require('../models');
 const generateNextEmployeeCode = require('../utils/employeeCodeGenerator');
 const NotFoundError = require('../errors/NotFoundError');
+const ValidationError = require('../errors/ValidationError');
 
 /**
  * Helper to validate department and job title existence.
  */
-const validateAssociationsExist = async (data, transaction) => {
+const validateAssociationsExist = async (data, transaction, excludeEmployeeId = null) => {
   const promises = [];
 
   if (data.department_id) {
-    promises.push(
-      Department.findByPk(data.department_id, { transaction }).then(res => {
-        if (!res) throw new NotFoundError('Department not found');
-      })
-    );
+    promises.push(Department.findByPk(data.department_id, { transaction }));
+  }
+
+  if (data.email) {
+    const whereClause = { email: data.email };
+    if (excludeEmployeeId) {
+      whereClause.id = { [Op.ne]: excludeEmployeeId };
+    }
+    promises.push(Employee.findOne({ where: whereClause, attributes: ['id'], transaction }));
   }
 
   if (data.job_title_id) {
-    promises.push(
-      JobTitle.findByPk(data.job_title_id, { transaction }).then(res => {
-        if (!res) throw new NotFoundError('Job Title not found');
-      })
-    );
+    promises.push(JobTitle.findByPk(data.job_title_id, { transaction }));
   }
 
+
   if (promises.length > 0) {
-    await Promise.all(promises);
+    const [department, employee, jobTitle] = await Promise.all(promises);
+
+    if (!department) {
+      throw new NotFoundError('Department not found');
+    }
+    if (!jobTitle) {
+      throw new NotFoundError('Job Title not found');
+    }
+    if (employee) {
+      throw new ValidationError('Employee already exists with the provided email address');
+    }
   }
 };
 
@@ -182,10 +194,10 @@ const updateEmployee = async (id, data, transaction = null) => {
     throw new NotFoundError('Employee not found');
   }
 
-  await validateAssociationsExist(data, transaction);
+  await validateAssociationsExist(data, transaction, id);
 
   // Exclude fields that cannot be updated directly
-  const { employee_code, ...updatableData } = data;
+  const { employee_code, email, ...updatableData } = data;
 
   await employee.update(updatableData, { transaction });
   return employee;

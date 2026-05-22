@@ -9,7 +9,7 @@
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
-    "test": "jest",
+    "test": "cross-env NODE_ENV=test jest --runInBand",
     "test:unit": "jest tests/unit",
     "test:int": "cross-env NODE_ENV=test jest tests/integration --runInBand",
     "test:coverage": "jest --coverage",

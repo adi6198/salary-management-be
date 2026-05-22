@@ -7,6 +7,7 @@ const login = async (req, res, next) => {
     const data = await authService.login(email, password);
     return sendSuccess(res, data, null, 200);
   } catch (error) {
+    console.error('Error in login by email and password', error);
     next(error);
   }
 };
@@ -23,6 +24,7 @@ const me = async (req, res, next) => {
     };
     return sendSuccess(res, profile, null, 200);
   } catch (error) {
+    console.error('Error in getting user details by token', error);
     next(error);
   }
 };

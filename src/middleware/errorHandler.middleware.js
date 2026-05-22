@@ -18,13 +18,6 @@ const errorHandler = (err, req, res, next) => {
     }, 400);
   }
 
-  // Log unhandled exceptions
-  console.error(`Unhandled error: ${err.message}`, {
-    stack: err.stack,
-    path: req.path,
-    method: req.method
-  });
-
   // Return generic error message to protect internals
   return sendError(res, {
     errorCode: 'INTERNAL_SERVER_ERROR',

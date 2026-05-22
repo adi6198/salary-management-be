@@ -33,9 +33,14 @@ describe('Employee Service', () => {
         employment_type: 'FULL_TIME',
       };
 
-      // Mock the code generator's lookup
-      jest.spyOn(Employee, 'findOne').mockResolvedValue({
-        employee_code: 'EMP-41'
+      // Mock the code generator's lookup and email lookup
+      jest.spyOn(Employee, 'findOne').mockImplementation((options) => {
+        if (options && options.where && options.where.email) {
+          return Promise.resolve(null);
+        }
+        return Promise.resolve({
+          employee_code: 'EMP-41'
+        });
       });
 
       // Mock department and job title lookups to succeed
@@ -114,6 +119,43 @@ describe('Employee Service', () => {
       await expect(employeeService.createEmployee(payload))
         .rejects
         .toThrow(NotFoundError);
+    });
+
+    it('should throw ValidationError if email already exists', async () => {
+      const payload = {
+        first_name: 'John',
+        last_name: 'Doe',
+        email: 'john.doe@example.com',
+        phone: '+1234567890',
+        gender: 'MALE',
+        date_of_birth: '1990-01-15',
+        hire_date: '2023-05-01',
+        department_id: '8a9f0e2b-7c3d-4e5f-8a9b-0c1d2e3f4a5b',
+        job_title_id: '9b0f1e3c-8d4e-5f6a-9b0c-1d2e3f4a5b6c',
+        country: 'United States',
+        city: 'New York',
+        salary_local: 85000.00,
+        currency: 'USD',
+        salary_usd: 85000.00,
+        employment_type: 'FULL_TIME'
+      };
+
+      // Mock department and job title lookups to succeed
+      jest.spyOn(Department, 'findByPk').mockResolvedValue({ id: '8a9f0e2b-7c3d-4e5f-8a9b-0c1d2e3f4a5b' });
+      jest.spyOn(JobTitle, 'findByPk').mockResolvedValue({ id: '9b0f1e3c-8d4e-5f6a-9b0c-1d2e3f4a5b6c' });
+
+      // Mock finding an existing employee by email
+      jest.spyOn(Employee, 'findOne').mockImplementation((options) => {
+        if (options && options.where && options.where.email) {
+          return Promise.resolve({ id: 'uuid-existing', email: 'john.doe@example.com' });
+        }
+        return Promise.resolve(null);
+      });
+
+      const ValidationError = require('../../../src/errors/ValidationError');
+      await expect(employeeService.createEmployee(payload))
+        .rejects
+        .toThrow(ValidationError);
     });
   });
 

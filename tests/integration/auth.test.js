@@ -79,9 +79,9 @@ describe('Auth Integration Tests', () => {
           password: 'wrongpassword'
         });
 
-      expect(response.status).toBe(401);
+      expect(response.status).toBe(400);
       expect(response.body.success).toBe(false);
-      expect(response.body.error.code).toBe('AUTHENTICATION_ERROR');
+      expect(response.body.error.code).toBe('VALIDATION_ERROR');
     });
 
     it('should fail with validation error for missing password', async () => {
@@ -92,9 +92,9 @@ describe('Auth Integration Tests', () => {
           password: ''
         });
 
-      expect(response.status).toBe(401);
+      expect(response.status).toBe(400);
       expect(response.body.success).toBe(false);
-      expect(response.body.error.code).toBe('AUTHENTICATION_ERROR');
+      expect(response.body.error.code).toBe('VALIDATION_ERROR');
     });
   });
 

@@ -1,14 +1,9 @@
 const { Model } = require('sequelize');
+const { USER_ROLES, UserRoles } = require('../utils/constants');
 
 module.exports = (sequelize, DataTypes) => {
   class User extends Model {
     static associate(models) {
-      if (models.Employee) {
-        User.hasOne(models.Employee, {
-          foreignKey: 'user_id',
-          as: 'employee'
-        });
-      }
       if (models.AuditLog) {
         User.hasMany(models.AuditLog, {
           foreignKey: 'changed_by',
@@ -46,9 +41,9 @@ module.exports = (sequelize, DataTypes) => {
       allowNull: false
     },
     role: {
-      type: DataTypes.ENUM('HR_MANAGER'),
+      type: DataTypes.ENUM(...USER_ROLES),
       allowNull: false,
-      defaultValue: 'HR_MANAGER'
+      defaultValue: UserRoles.HR_MANAGER
     },
     is_active: {
       type: DataTypes.BOOLEAN,

@@ -231,6 +231,11 @@ const updateEmployee = async (id, data, userId) => {
       throw new NotFoundError('Employee not found');
     }
 
+    if (!employee.is_active && data.is_active) {
+      data.deactivated_on = null;
+      data.deactivation_reason = null;
+    }
+
     await validateAssociationsExist(data, transaction, id);
 
     // Snapshot old state

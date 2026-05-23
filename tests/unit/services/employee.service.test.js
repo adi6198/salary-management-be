@@ -5,12 +5,14 @@ const NotFoundError = require('../../../src/errors/NotFoundError');
 jest.mock('../../../src/models', () => ({
   Employee: require('../../mocks/sequelizeMock').Employee,
   Department: require('../../mocks/sequelizeMock').Department,
-  JobTitle: require('../../mocks/sequelizeMock').JobTitle
+  JobTitle: require('../../mocks/sequelizeMock').JobTitle,
+  AuditLog: require('../../mocks/sequelizeMock').AuditLog,
+  sequelize: require('../../mocks/sequelizeMock').sequelize
 }));
 
 describe('Employee Service', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    jest.restoreAllMocks();
   });
 
   describe('createEmployee', () => {
@@ -58,12 +60,16 @@ describe('Employee Service', () => {
       const mockCreatedEmployee = {
         id: 'uuid-1234',
         employee_code: 'EMP-42',
+        toJSON: function() { return { id: this.id, first_name: this.first_name }; },
         ...payload
       };
 
       jest.spyOn(Employee, 'create').mockResolvedValue(mockCreatedEmployee);
+      
+      const { AuditLog } = require('../../mocks/sequelizeMock');
+      jest.spyOn(AuditLog, 'create').mockResolvedValue({ id: 'audit-1' });
 
-      const result = await employeeService.createEmployee(payload);
+      const result = await employeeService.createEmployee(payload, 'user-123');
 
       expect(result).toEqual(mockCreatedEmployee);
       expect(Employee.create).toHaveBeenCalledWith(
@@ -279,6 +285,7 @@ describe('Employee Service', () => {
       const mockEmployeeInstance = {
         id: 'uuid-1234',
         first_name: 'John',
+        toJSON: function() { return { id: this.id, first_name: this.first_name }; },
         update: jest.fn().mockImplementation(function(data) {
           Object.assign(this, data);
           return Promise.resolve(this);
@@ -286,9 +293,12 @@ describe('Employee Service', () => {
       };
 
       jest.spyOn(Employee, 'findByPk').mockResolvedValue(mockEmployeeInstance);
+      
+      const { AuditLog } = require('../../mocks/sequelizeMock');
+      jest.spyOn(AuditLog, 'create').mockResolvedValue({ id: 'audit-1' });
 
-      const updateData = { first_name: 'Johnny', changeReason: 'Nickname update' };
-      const result = await employeeService.updateEmployee('uuid-1234', updateData);
+      const updateData = { first_name: 'Johnny', change_reason: 'Nickname update' };
+      const result = await employeeService.updateEmployee('uuid-1234', updateData, 'user-123');
 
       expect(result.first_name).toBe('Johnny');
       expect(mockEmployeeInstance.update).toHaveBeenCalledWith(
@@ -300,7 +310,7 @@ describe('Employee Service', () => {
     it('should throw NotFoundError if employee to update is not found', async () => {
       jest.spyOn(Employee, 'findByPk').mockResolvedValue(null);
 
-      await expect(employeeService.updateEmployee('uuid-1234', { first_name: 'Johnny', changeReason: 'Reason' }))
+      await expect(employeeService.updateEmployee('uuid-1234', { first_name: 'Johnny', change_reason: 'Reason' }, 'user-123'))
         .rejects
         .toThrow(NotFoundError);
     });
@@ -313,14 +323,9 @@ describe('Employee Service', () => {
       };
       jest.spyOn(Employee, 'findByPk').mockResolvedValue(mockEmployeeInstance);
       
-      jest.spyOn(Department, 'findOne').mockImplementation((options) => {
-        if (options && options.where && options.where.id) {
-          return Promise.resolve({ id: '8a9f0e2b-7c3d-4e5f-8a9b-0c1d2e3f4a5b' });
-        }
-        return Promise.resolve(null);
-      });
+      jest.spyOn(Department, 'findOne').mockResolvedValue(null);
 
-      await expect(employeeService.updateEmployee('uuid-1234', { department_id: 'invalid-dept', changeReason: 'Change dept' }))
+      await expect(employeeService.updateEmployee('uuid-1234', { department_id: 'invalid-dept', change_reason: 'Change dept' }, 'user-123'))
         .rejects
         .toThrow(NotFoundError);
     });
@@ -333,14 +338,9 @@ describe('Employee Service', () => {
       };
       jest.spyOn(Employee, 'findByPk').mockResolvedValue(mockEmployeeInstance);
 
-      jest.spyOn(JobTitle, 'findOne').mockImplementation((options) => {
-        if (options && options.where && options.where.id) {
-          return Promise.resolve({ id: '9b0f1e3c-8d4e-5f6a-9b0c-1d2e3f4a5b6c' });
-        }
-        return Promise.resolve(null);
-      });
+      jest.spyOn(JobTitle, 'findOne').mockResolvedValue(null);
 
-      await expect(employeeService.updateEmployee('uuid-1234', { job_title_id: 'invalid-job', changeReason: 'Change job' }))
+      await expect(employeeService.updateEmployee('uuid-1234', { job_title_id: 'invalid-job', change_reason: 'Change job' }, 'user-123'))
         .rejects
         .toThrow(NotFoundError);
     });

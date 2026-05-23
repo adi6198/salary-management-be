@@ -16,6 +16,12 @@ module.exports = (sequelize, DataTypes) => {
           as: 'jobTitle'
         });
       }
+      if (models.AuditLog) {
+        Employee.hasMany(models.AuditLog, {
+          foreignKey: 'employee_id',
+          as: 'auditLogs'
+        });
+      }
     }
   }
 
@@ -112,7 +118,7 @@ module.exports = (sequelize, DataTypes) => {
     sequelize,
     modelName: 'Employee',
     tableName: 'employees',
-    underscored: true
+    underscored: true,
   });
 
   return Employee;

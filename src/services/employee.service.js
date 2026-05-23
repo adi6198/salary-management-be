@@ -1,35 +1,26 @@
 const { Op } = require('sequelize');
-const { Employee, Department, JobTitle } = require('../models');
+const { Employee, Department, JobTitle, sequelize } = require('../models');
 const generateNextEmployeeCode = require('../utils/employeeCodeGenerator');
 const NotFoundError = require('../errors/NotFoundError');
 const ValidationError = require('../errors/ValidationError');
+const diffCalculator = require('../utils/diffCalculator');
+const auditService = require('./audit.service');
 
 /**
  * Helper to validate department and job title existence.
  */
 const validateAssociationsExist = async (data, transaction, excludeEmployeeId = null) => {
-  const promises = [];
+  const promises = {};
 
   if (data.department_id) {
-    promises.push(Department.findOne({
+    promises.department = Department.findOne({
       where: {
         id: data.department_id,
         is_active: true,
       },
       attributes: ['id'],
       transaction,
-    }));
-  }
-
-  if (data.job_title_id) {
-    promises.push(JobTitle.findOne({
-      where: {
-        id: data.job_title_id,
-        is_active: true,
-      },
-      attributes: ['id'],
-      transaction,
-    }));
+    });
   }
 
   if (data.email) {
@@ -37,20 +28,35 @@ const validateAssociationsExist = async (data, transaction, excludeEmployeeId = 
     if (excludeEmployeeId) {
       whereClause.id = { [Op.ne]: excludeEmployeeId };
     }
-    promises.push(Employee.findOne({ where: whereClause, attributes: ['id'], transaction }));
+    promises.employee = Employee.findOne({ where: whereClause, attributes: ['id'], transaction });
   }
 
+  if (data.job_title_id) {
+    promises.jobTitle = JobTitle.findOne({
+      where: {
+        id: data.job_title_id,
+        is_active: true,
+      },
+      attributes: ['id'],
+      transaction,
+    });
+  }
 
+  const keys = Object.keys(promises);
+  if (keys.length > 0) {
+    const results = await Promise.all(Object.values(promises));
+    const resolved = {};
+    keys.forEach((key, idx) => {
+      resolved[key] = results[idx];
+    });
 
-  if (promises.length > 0) {
-    const [department, jobTitle, employee = null] = await Promise.all(promises);
-    if (!department) {
+    if (data.department_id && !resolved.department) {
       throw new NotFoundError('Department not found');
     }
-    if (!jobTitle) {
+    if (data.job_title_id && !resolved.jobTitle) {
       throw new NotFoundError('Job Title not found');
     }
-    if (employee) {
+    if (data.email && resolved.employee) {
       throw new ValidationError('Employee already exists with the provided email address');
     }
   }
@@ -59,22 +65,38 @@ const validateAssociationsExist = async (data, transaction, excludeEmployeeId = 
 /**
  * Create a new employee.
  * @param {object} data 
- * @param {object} [transaction] 
+ * @param {string} userId - ID of the user performing the creation
  * @returns {Promise<object>} Created employee
  */
-const createEmployee = async (data, transaction = null) => {
-  await validateAssociationsExist(data, transaction);
+const createEmployee = async (data, userId) => {
+  return sequelize.transaction(async (transaction) => {
+    await validateAssociationsExist(data, transaction);
 
-  const employeeCode = await generateNextEmployeeCode(Employee, transaction);
-  
-  const employeeData = {
-    ...data,
-    employee_code: employeeCode,
-    is_active: data.is_active !== undefined ? data.is_active : true
-  };
+    const employeeCode = await generateNextEmployeeCode(Employee, transaction);
+    
+    const employeeData = {
+      ...data,
+      employee_code: employeeCode,
+      is_active: data.is_active !== undefined ? data.is_active : true
+    };
 
-  const employee = await Employee.create(employeeData, { transaction });
-  return employee;
+    const employee = await Employee.create(employeeData, { transaction });
+
+    // Generate CREATED diff
+    const changes = diffCalculator(null, employee.toJSON(), 'CREATED');
+
+    // Write audit log
+    await auditService.createAuditEntry(
+      employee.id,
+      'CREATED',
+      changes,
+      data.change_reason || 'Initial employee creation',
+      userId,
+      transaction
+    );
+
+    return employee;
+  });
 };
 
 /**
@@ -199,27 +221,90 @@ const getEmployeeById = async (id) => {
  * Update an existing employee.
  * @param {string} id 
  * @param {object} data 
- * @param {object} [transaction] 
+ * @param {string} userId - ID of the user performing the update
  * @returns {Promise<object>} Updated employee
  */
-const updateEmployee = async (id, data, transaction = null) => {
-  const employee = await Employee.findByPk(id, { transaction });
-  if (!employee) {
-    throw new NotFoundError('Employee not found');
-  }
+const updateEmployee = async (id, data, userId) => {
+  return sequelize.transaction(async (transaction) => {
+    const employee = await Employee.findByPk(id, { transaction });
+    if (!employee) {
+      throw new NotFoundError('Employee not found');
+    }
 
-  await validateAssociationsExist(data, transaction, id);
+    await validateAssociationsExist(data, transaction, id);
 
-  // Exclude fields that cannot be updated directly
-  const { employee_code, email, ...updatableData } = data;
+    // Snapshot old state
+    const oldSnapshot = employee.toJSON();
 
-  await employee.update(updatableData, { transaction });
-  return employee;
+    // Exclude fields that cannot be updated directly
+    const { employee_code, email, change_reason, ...updatableData } = data;
+
+    await employee.update(updatableData, { transaction });
+
+    // Snapshot new state and calculate diffs
+    const newSnapshot = employee.toJSON();
+    const changes = diffCalculator(oldSnapshot, newSnapshot, 'UPDATED');
+
+    if (changes.length > 0) {
+      // Write audit log
+      await auditService.createAuditEntry(
+        employee.id,
+        'UPDATED',
+        changes,
+        change_reason || 'Employee record updated',
+        userId,
+        transaction
+      );
+    }
+
+    return employee;
+  });
+};
+
+/**
+ * Soft-delete an employee.
+ * @param {string} id 
+ * @param {object} deletePayload 
+ * @param {string} userId - ID of the user performing the deletion
+ * @returns {Promise<void>}
+ */
+const deleteEmployee = async (id, { change_reason, deactivation_reason, deactivated_on }, userId) => {
+  return sequelize.transaction(async (transaction) => {
+    const employee = await Employee.findByPk(id, { transaction });
+    if (!employee) {
+      throw new NotFoundError('Employee not found');
+    }
+
+    if (!employee.is_active) {
+      throw new ValidationError('Employee is already deactivated');
+    }
+
+    const oldSnapshot = employee.toJSON();
+
+    await employee.update({
+      is_active: false,
+      deactivation_reason: deactivation_reason,
+      deactivated_on: deactivated_on
+    }, { transaction });
+
+    const newSnapshot = employee.toJSON();
+    const changes = diffCalculator(oldSnapshot, newSnapshot, 'DELETED');
+
+    await auditService.createAuditEntry(
+      employee.id,
+      'DELETED',
+      changes,
+      change_reason,
+      userId,
+      transaction
+    );
+  });
 };
 
 module.exports = {
   createEmployee,
   getEmployees,
   getEmployeeById,
-  updateEmployee
+  updateEmployee,
+  deleteEmployee
 };

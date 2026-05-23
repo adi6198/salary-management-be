@@ -173,7 +173,7 @@ describe('Employee Integration Tests', () => {
         .send({
           salary_local: 90000.00,
           salary_usd: 90000.00,
-          changeReason: 'Market adjustment'
+          change_reason: 'Market adjustment'
         });
 
       expect(response.status).toBe(200);
@@ -181,7 +181,7 @@ describe('Employee Integration Tests', () => {
       expect(Number(response.body.data.salary_local)).toBe(90000);
     });
 
-    it('should fail update without changeReason', async () => {
+    it('should fail update without change_reason', async () => {
       const response = await request(app)
         .put(`/api/v1/employees/${seededEmployeeId}`)
         .set('Authorization', `Bearer ${token}`)
@@ -192,7 +192,7 @@ describe('Employee Integration Tests', () => {
       expect(response.status).toBe(400);
       expect(response.body.success).toBe(false);
       expect(response.body.error.code).toBe('VALIDATION_ERROR');
-      expect(response.body.error.details.changeReason).toBeDefined();
+      expect(response.body.error.details.change_reason).toBeDefined();
     });
   });
 });

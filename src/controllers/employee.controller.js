@@ -6,7 +6,7 @@ const { sendSuccess } = require('../utils/apiResponse');
  */
 const createEmployee = async (req, res, next) => {
   try {
-    const employee = await employeeService.createEmployee(req.body);
+    const employee = await employeeService.createEmployee(req.body, req.user.id);
     return sendSuccess(res, employee, null, 201);
   } catch (error) {
     console.error('Error in creating employee', error);
@@ -50,10 +50,23 @@ const getEmployeeById = async (req, res, next) => {
  */
 const updateEmployee = async (req, res, next) => {
   try {
-    const employee = await employeeService.updateEmployee(req.params.id, req.body);
+    const employee = await employeeService.updateEmployee(req.params.id, req.body, req.user.id);
     return sendSuccess(res, employee, null, 200);
   } catch (error) {
     console.error('Error in updating employee by id', error);
+    next(error);
+  }
+};
+
+/**
+ * Soft-delete an employee.
+ */
+const deleteEmployee = async (req, res, next) => {
+  try {
+    await employeeService.deleteEmployee(req.params.id, req.body, req.user.id);
+    return sendSuccess(res, { message: 'Employee successfully deleted' }, null, 200);
+  } catch (error) {
+    console.error('Error in deleting employee', error);
     next(error);
   }
 };
@@ -62,5 +75,6 @@ module.exports = {
   createEmployee,
   getEmployees,
   getEmployeeById,
-  updateEmployee
+  updateEmployee,
+  deleteEmployee
 };

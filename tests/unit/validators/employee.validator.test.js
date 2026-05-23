@@ -118,35 +118,35 @@ describe('Employee Validator', () => {
       first_name: 'Jane',
       salary_local: 90000.00,
       salary_usd: 90000.00,
-      changeReason: 'Annual performance review increment'
+      change_reason: 'Annual performance review increment'
     };
 
-    it('should pass with a valid update payload and changeReason', () => {
+    it('should pass with a valid update payload and change_reason', () => {
       const errors = validateUpdateEmployee(validUpdatePayload);
       expect(errors).toBeNull();
     });
 
-    it('should fail if changeReason is missing', () => {
+    it('should fail if change_reason is missing', () => {
       const errors = validateUpdateEmployee({
         first_name: 'Jane'
       });
       expect(errors).toBeDefined();
-      expect(errors.changeReason).toBe('Change reason is required for updates');
+      expect(errors.change_reason).toBe('Change reason is required for updates');
     });
 
-    it('should fail if changeReason is empty string', () => {
+    it('should fail if change_reason is empty string', () => {
       const errors = validateUpdateEmployee({
         first_name: 'Jane',
-        changeReason: '   '
+        change_reason: '   '
       });
       expect(errors).toBeDefined();
-      expect(errors.changeReason).toBe('Change reason is required for updates');
+      expect(errors.change_reason).toBe('Change reason is required for updates');
     });
 
     it('should fail if employee_code is provided in update payload', () => {
       const errors = validateUpdateEmployee({
         employee_code: 'EMP-2',
-        changeReason: 'Updated employee code'
+        change_reason: 'Updated employee code'
       });
       expect(errors).toBeDefined();
       expect(errors.employee_code).toBe('Employee code cannot be modified');
@@ -155,7 +155,7 @@ describe('Employee Validator', () => {
     it('should fail if email is provided in update payload', () => {
       const errors = validateUpdateEmployee({
         email: 'john.doe@example.com',
-        changeReason: 'Updated email'
+        change_reason: 'Updated email'
       });
       expect(errors).toBeDefined();
       expect(errors.email).toBe('Email cannot be modified');
@@ -165,7 +165,7 @@ describe('Employee Validator', () => {
       const errors = validateUpdateEmployee({
         gender: 'UNKNOWN',
         salary_local: -10,
-        changeReason: 'Mistaken update'
+        change_reason: 'Mistaken update'
       });
       expect(errors).toBeDefined();
       expect(errors.gender).toBe('Gender must be one of: MALE, FEMALE, OTHER, PREFER_NOT_TO_SAY');

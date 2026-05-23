@@ -5,7 +5,7 @@ const {
   isISO3166Country,
   isUUID
 } = require('./common.validator');
-const { GENDERS, EMPLOYMENT_TYPES } = require('../utils/constants');
+const { GENDERS, EMPLOYMENT_TYPES, DEACTIVATION_REASONS } = require('../utils/constants');
 
 /**
  * Common field validation logic for employees.
@@ -17,8 +17,8 @@ const validateEmployeeFields = (data, isUpdate = false) => {
   const errors = {};
 
   if (isUpdate) {
-    if (!isRequired(data.changeReason)) {
-      errors.changeReason = 'Change reason is required for updates';
+    if (!isRequired(data.change_reason)) {
+      errors.change_reason = 'Change reason is required for updates';
     }
     if (data.email !== undefined) {
       errors.email = 'Email cannot be modified';
@@ -149,7 +149,39 @@ const validateUpdateEmployee = (data) => {
   return validateEmployeeFields(data, true);
 };
 
+/**
+ * Validate employee soft-delete payload.
+ * @param {object} data
+ * @returns {object|null}
+ */
+const validateDeleteEmployee = (data) => {
+  const errors = {};
+
+  if (!isRequired(data.change_reason)) {
+    errors.change_reason = 'Change reason is required for deletion';
+  }
+
+  if (!isRequired(data.deactivation_reason)) {
+    errors.deactivation_reason = 'Deactivation reason is required';
+  } else if (!isEnum(data.deactivation_reason, DEACTIVATION_REASONS)) {
+    errors.deactivation_reason = `Deactivation reason must be one of: ${DEACTIVATION_REASONS.join(', ')}`;
+  }
+
+  if (!isRequired(data.deactivated_on)) {
+    errors.deactivated_on = 'Deactivation date is required';
+  } else {
+    // Simple date validation YYYY-MM-DD
+    const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
+    if (!dateRegex.test(data.deactivated_on) || isNaN(Date.parse(data.deactivated_on))) {
+      errors.deactivated_on = 'Deactivation date must be a valid date in YYYY-MM-DD format';
+    }
+  }
+
+  return Object.keys(errors).length > 0 ? errors : null;
+};
+
 module.exports = {
   validateCreateEmployee,
-  validateUpdateEmployee
+  validateUpdateEmployee,
+  validateDeleteEmployee
 };

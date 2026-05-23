@@ -20,10 +20,24 @@ const EmployeeMock = dbMock.define('Employee');
 EmployeeMock.sequelize = dbMock;
 EmployeeMock.findByPk = function(id) { return Promise.resolve(null); };
 
+const AuditLogMock = dbMock.define('AuditLog');
+AuditLogMock.sequelize = dbMock;
+AuditLogMock.findByPk = function(id) { return Promise.resolve(null); };
+
+dbMock.transaction = jest.fn().mockImplementation(async (callback) => {
+  const transaction = { 
+    commit: jest.fn(), 
+    rollback: jest.fn(),
+    LOCK: { UPDATE: 'UPDATE' }
+  };
+  return await callback(transaction);
+});
+
 module.exports = {
   User: UserMock,
   Department: DepartmentMock,
   JobTitle: JobTitleMock,
   Employee: EmployeeMock,
+  AuditLog: AuditLogMock,
   sequelize: dbMock
 };

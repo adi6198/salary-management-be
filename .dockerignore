@@ -1,0 +1,11 @@
+node_modules
+npm-debug.log
+.env
+tests
+jest.config.js
+coverage
+.git
+.gitignore
+docs
+README.md
+PRODUCT_REQUIREMENTS.md

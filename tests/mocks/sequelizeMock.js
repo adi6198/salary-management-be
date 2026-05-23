@@ -3,6 +3,7 @@ const dbMock = new SequelizeMock();
 
 dbMock.fn = function(name, ...args) { return { fn: name, args }; };
 dbMock.col = function(colName) { return { col: colName }; };
+dbMock.query = jest.fn();
 
 const UserMock = dbMock.define('User');
 UserMock.sequelize = dbMock;

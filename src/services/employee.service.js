@@ -145,8 +145,7 @@ const getEmployees = async ({
   if (search && search.trim() !== '') {
     const searchPattern = `%${search.trim()}%`;
     where[Op.or] = [
-      { first_name: { [Op.iLike]: searchPattern } },
-      { last_name: { [Op.iLike]: searchPattern } },
+      { full_name: { [Op.iLike]: searchPattern } },
       { email: { [Op.iLike]: searchPattern } },
       { employee_code: { [Op.iLike]: searchPattern } }
     ];
@@ -159,8 +158,7 @@ const getEmployees = async ({
   switch (sort) {
     case 'name':
       orderClause = [
-        ['first_name', normalizedOrder],
-        ['last_name', normalizedOrder]
+        ['full_name', normalizedOrder]
       ];
       break;
     case 'hire_date':

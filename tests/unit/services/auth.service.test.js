@@ -20,8 +20,7 @@ describe('Auth Service', () => {
       id: '123e4567-e89b-12d3-a456-426614174000',
       email: 'admin@company.com',
       password_hash: hashedPassword,
-      first_name: 'Admin',
-      last_name: 'User',
+      full_name: 'Admin User',
       role: 'HR_MANAGER',
       is_active: true
     };
@@ -35,8 +34,7 @@ describe('Auth Service', () => {
     expect(result.user).toBeDefined();
     expect(result.user.id).toBe(mockUserInstance.id);
     expect(result.user.email).toBe(mockUserInstance.email);
-    expect(result.user.firstName).toBe(mockUserInstance.first_name);
-    expect(result.user.lastName).toBe(mockUserInstance.last_name);
+    expect(result.user.fullName).toBe(mockUserInstance.full_name);
     expect(result.user.role).toBe(mockUserInstance.role);
   });
 
@@ -53,8 +51,7 @@ describe('Auth Service', () => {
       id: '123e4567-e89b-12d3-a456-426614174000',
       email: 'admin@company.com',
       password_hash: 'somehash',
-      first_name: 'Admin',
-      last_name: 'User',
+      full_name: 'Admin User',
       role: 'HR_MANAGER',
       is_active: false
     };
@@ -72,8 +69,7 @@ describe('Auth Service', () => {
       id: '123e4567-e89b-12d3-a456-426614174000',
       email: 'admin@company.com',
       password_hash: hashedPassword,
-      first_name: 'Admin',
-      last_name: 'User',
+      full_name: 'Admin User',
       role: 'HR_MANAGER',
       is_active: true
     };

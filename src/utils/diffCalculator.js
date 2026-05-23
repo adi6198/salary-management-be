@@ -60,7 +60,6 @@ function diffCalculator(oldValue, newValue, action) {
         }
       }
     }
-    console.log('push', changes);
     return changes;
   }
 

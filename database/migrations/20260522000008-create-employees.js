@@ -14,12 +14,8 @@ module.exports = {
         allowNull: false,
         unique: true
       },
-      first_name: {
-        type: Sequelize.STRING(100),
-        allowNull: false
-      },
-      last_name: {
-        type: Sequelize.STRING(100),
+      full_name: {
+        type: Sequelize.STRING(200),
         allowNull: false
       },
       email: {

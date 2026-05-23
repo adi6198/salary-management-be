@@ -29,8 +29,7 @@ const validateEmployeeFields = (data, isUpdate = false) => {
   }
 
   const fields = [
-    { field: 'first_name', name: 'First name', required: true },
-    { field: 'last_name', name: 'Last name', required: true },
+    { field: 'full_name', name: 'Full name', required: true },
     { field: 'phone', name: 'Phone', required: true },
     { field: 'date_of_birth', name: 'Date of birth', required: true },
     { field: 'hire_date', name: 'Hire date', required: true },

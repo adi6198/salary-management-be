@@ -20,8 +20,7 @@ describe('Employee Integration Tests', () => {
     seededUser = await User.create({
       email: 'admin@company.com',
       password_hash: passwordHash,
-      first_name: 'Admin',
-      last_name: 'User',
+      full_name: 'Admin User',
       role: 'HR_MANAGER',
       is_active: true
     });
@@ -58,8 +57,7 @@ describe('Employee Integration Tests', () => {
         .post('/api/v1/employees')
         .set('Authorization', `Bearer ${token}`)
         .send({
-          first_name: 'John',
-          last_name: 'Doe',
+          full_name: 'John Doe',
           email: 'john.doe@example.com',
           phone: '+1234567890',
           gender: 'MALE',
@@ -87,7 +85,7 @@ describe('Employee Integration Tests', () => {
         .post('/api/v1/employees')
         .set('Authorization', `Bearer ${token}`)
         .send({
-          first_name: 'John'
+          full_name: 'John Doe'
         });
 
       expect(response.status).toBe(400);
@@ -99,7 +97,7 @@ describe('Employee Integration Tests', () => {
       const response = await request(app)
         .post('/api/v1/employees')
         .send({
-          first_name: 'John'
+          full_name: 'John Doe'
         });
 
       expect(response.status).toBe(401);

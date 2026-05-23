@@ -20,8 +20,7 @@ describe('Audit Trail API', () => {
     const admin = await User.create({
       email: 'admin_audit@company.com',
       password_hash: passwordHash,
-      first_name: 'Admin',
-      last_name: 'User',
+      full_name: 'Admin User',
       role: 'HR_MANAGER',
       is_active: true
     });
@@ -56,8 +55,7 @@ describe('Audit Trail API', () => {
       .post('/api/v1/employees')
       .set('Authorization', `Bearer ${token}`)
       .send({
-        first_name: 'Audit',
-        last_name: 'Test',
+        full_name: 'Audit Test',
         email: 'audit.test@example.com',
         phone: '+1234567890',
         gender: 'MALE',
@@ -96,7 +94,7 @@ describe('Audit Trail API', () => {
       .put(`/api/v1/employees/${employeeId}`)
       .set('Authorization', `Bearer ${token}`)
       .send({
-        first_name: 'Audit Update',
+        full_name: 'Audit Update',
         salary_usd: 70000,
         change_reason: 'Annual raise'
       });
@@ -116,7 +114,7 @@ describe('Audit Trail API', () => {
     
     const changes = logs[0].changes;
     expect(changes).toEqual(expect.arrayContaining([
-      { field: 'first_name', oldValue: 'Audit', newValue: 'Audit Update' },
+      { field: 'full_name', oldValue: 'Audit Test', newValue: 'Audit Update' },
       { field: 'salary_usd', oldValue: '60000.00', newValue: 70000 } // Sequelize decimal handling might return strings for old value
     ]));
   });

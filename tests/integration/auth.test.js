@@ -16,8 +16,7 @@ describe('Auth Integration Tests', () => {
     seededUser = await User.create({
       email: 'admin@company.com',
       password_hash: passwordHash,
-      first_name: 'Admin',
-      last_name: 'User',
+      full_name: 'Admin User',
       role: 'HR_MANAGER',
       is_active: true
     });
@@ -119,7 +118,7 @@ describe('Auth Integration Tests', () => {
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
       expect(response.body.data.email).toBe('admin@company.com');
-      expect(response.body.data.firstName).toBe('Admin');
+      expect(response.body.data.fullName).toBe('Admin User');
     });
 
     it('should fail with 401 with missing token', async () => {

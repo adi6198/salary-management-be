@@ -17,6 +17,10 @@ app.use(cors());
 // Log requests
 app.use(requestLogger);
 
+app.use('/health-check', (req, res) => {
+  return res.send('Salary management BE server running');
+});
+
 // Mount API routes under /api/v1
 app.use('/api/v1', routes);
 

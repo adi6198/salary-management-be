@@ -18,8 +18,7 @@ describe('Employee Service', () => {
   describe('createEmployee', () => {
     it('should generate a code and create a new employee', async () => {
       const payload = {
-        first_name: 'John',
-        last_name: 'Doe',
+        full_name: 'John Doe',
         email: 'john.doe@example.com',
         phone: '+1234567890',
         gender: 'MALE',
@@ -60,7 +59,7 @@ describe('Employee Service', () => {
       const mockCreatedEmployee = {
         id: 'uuid-1234',
         employee_code: 'EMP-42',
-        toJSON: function() { return { id: this.id, first_name: this.first_name }; },
+        toJSON: function() { return { id: this.id, full_name: this.full_name }; },
         ...payload
       };
 
@@ -75,7 +74,7 @@ describe('Employee Service', () => {
       expect(Employee.create).toHaveBeenCalledWith(
         expect.objectContaining({
           employee_code: 'EMP-42',
-          first_name: 'John'
+          full_name: 'John Doe'
         }),
         expect.any(Object) // transaction / options
       );
@@ -83,8 +82,7 @@ describe('Employee Service', () => {
 
     it('should throw NotFoundError if department_id does not exist', async () => {
       const payload = {
-        first_name: 'John',
-        last_name: 'Doe',
+        full_name: 'John Doe',
         email: 'john.doe@example.com',
         phone: '+1234567890',
         gender: 'MALE',
@@ -116,8 +114,7 @@ describe('Employee Service', () => {
 
     it('should throw NotFoundError if job_title_id does not exist', async () => {
       const payload = {
-        first_name: 'John',
-        last_name: 'Doe',
+        full_name: 'John Doe',
         email: 'john.doe@example.com',
         phone: '+1234567890',
         gender: 'MALE',
@@ -151,8 +148,7 @@ describe('Employee Service', () => {
 
     it('should throw ValidationError if email already exists', async () => {
       const payload = {
-        first_name: 'John',
-        last_name: 'Doe',
+        full_name: 'John Doe',
         email: 'john.doe@example.com',
         phone: '+1234567890',
         gender: 'MALE',
@@ -199,7 +195,7 @@ describe('Employee Service', () => {
     it('should list employees with default pagination, active status and sorting', async () => {
       const mockResult = {
         rows: [
-          { id: '1', first_name: 'John', last_name: 'Doe' }
+          { id: '1', full_name: 'John Doe' }
         ],
         count: 1
       };
@@ -263,7 +259,7 @@ describe('Employee Service', () => {
 
   describe('getEmployeeById', () => {
     it('should return employee if found by PK', async () => {
-      const mockEmployee = { id: 'uuid-1234', first_name: 'John' };
+      const mockEmployee = { id: 'uuid-1234', full_name: 'John' };
       jest.spyOn(Employee, 'findByPk').mockResolvedValue(mockEmployee);
 
       const result = await employeeService.getEmployeeById('uuid-1234');
@@ -284,8 +280,8 @@ describe('Employee Service', () => {
     it('should update an existing employee', async () => {
       const mockEmployeeInstance = {
         id: 'uuid-1234',
-        first_name: 'John',
-        toJSON: function() { return { id: this.id, first_name: this.first_name }; },
+        full_name: 'John',
+        toJSON: function() { return { id: this.id, full_name: this.full_name }; },
         update: jest.fn().mockImplementation(function(data) {
           Object.assign(this, data);
           return Promise.resolve(this);
@@ -297,12 +293,12 @@ describe('Employee Service', () => {
       const { AuditLog } = require('../../mocks/sequelizeMock');
       jest.spyOn(AuditLog, 'create').mockResolvedValue({ id: 'audit-1' });
 
-      const updateData = { first_name: 'Johnny', change_reason: 'Nickname update' };
+      const updateData = { full_name: 'Johnny Doe', change_reason: 'Nickname update' };
       const result = await employeeService.updateEmployee('uuid-1234', updateData, 'user-123');
-
-      expect(result.first_name).toBe('Johnny');
+ 
+      expect(result.full_name).toBe('Johnny Doe');
       expect(mockEmployeeInstance.update).toHaveBeenCalledWith(
-        expect.objectContaining({ first_name: 'Johnny' }),
+        expect.objectContaining({ full_name: 'Johnny Doe' }),
         expect.any(Object)
       );
     });
@@ -310,7 +306,7 @@ describe('Employee Service', () => {
     it('should throw NotFoundError if employee to update is not found', async () => {
       jest.spyOn(Employee, 'findByPk').mockResolvedValue(null);
 
-      await expect(employeeService.updateEmployee('uuid-1234', { first_name: 'Johnny', change_reason: 'Reason' }, 'user-123'))
+      await expect(employeeService.updateEmployee('uuid-1234', { full_name: 'Johnny Doe', change_reason: 'Reason' }, 'user-123'))
         .rejects
         .toThrow(NotFoundError);
     });
@@ -318,7 +314,7 @@ describe('Employee Service', () => {
     it('should throw NotFoundError if department_id to update does not exist', async () => {
       const mockEmployeeInstance = {
         id: 'uuid-1234',
-        first_name: 'John',
+        full_name: 'John Doe',
         update: jest.fn()
       };
       jest.spyOn(Employee, 'findByPk').mockResolvedValue(mockEmployeeInstance);
@@ -333,7 +329,7 @@ describe('Employee Service', () => {
     it('should throw NotFoundError if job_title_id to update does not exist', async () => {
       const mockEmployeeInstance = {
         id: 'uuid-1234',
-        first_name: 'John',
+        full_name: 'John Doe',
         update: jest.fn()
       };
       jest.spyOn(Employee, 'findByPk').mockResolvedValue(mockEmployeeInstance);

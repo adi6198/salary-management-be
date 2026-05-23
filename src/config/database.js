@@ -31,6 +31,14 @@ module.exports = {
   },
   production: {
     ...dbConfig,
-    logging: false
+    logging: false,
+    dialectOptions: {
+      ssl: {
+        require: true,
+        // Use rejectUnauthorized: false if you don't have the CA certificate file 
+        // (Commonly needed for local development or certain cloud providers)
+        rejectUnauthorized: false 
+      }
+    }
   }
 };

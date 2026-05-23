@@ -18,12 +18,8 @@ module.exports = {
         type: Sequelize.STRING(255),
         allowNull: false
       },
-      first_name: {
-        type: Sequelize.STRING(100),
-        allowNull: false
-      },
-      last_name: {
-        type: Sequelize.STRING(100),
+      full_name: {
+        type: Sequelize.STRING(200),
         allowNull: false
       },
       role: {

@@ -21,8 +21,7 @@ describe('Dashboard Integration Tests', () => {
     seededUser = await User.create({
       email: 'admin@company.com',
       password_hash: passwordHash,
-      first_name: 'Admin',
-      last_name: 'User',
+      full_name: 'Admin User',
       role: 'HR_MANAGER',
       is_active: true
     });
@@ -51,8 +50,7 @@ describe('Dashboard Integration Tests', () => {
     // Active US Engineering Software Engineer (salary: 120000)
     await Employee.create({
       employee_code: 'EMP-1',
-      first_name: 'John',
-      last_name: 'Doe',
+      full_name: 'John Doe',
       email: 'john.doe@example.com',
       phone: '+1234567890',
       gender: 'MALE',
@@ -72,8 +70,7 @@ describe('Dashboard Integration Tests', () => {
     // Active Canada Engineering Software Engineer (salary: 100000)
     await Employee.create({
       employee_code: 'EMP-2',
-      first_name: 'Jane',
-      last_name: 'Smith',
+      full_name: 'Jane Smith',
       email: 'jane.smith@example.com',
       phone: '+1987654321',
       gender: 'FEMALE',
@@ -93,8 +90,7 @@ describe('Dashboard Integration Tests', () => {
     // Active US Marketing Marketing Manager (salary: 80000)
     await Employee.create({
       employee_code: 'EMP-3',
-      first_name: 'Bob',
-      last_name: 'Johnson',
+      full_name: 'Bob Johnson',
       email: 'bob.johnson@example.com',
       phone: '+1555123456',
       gender: 'MALE',
@@ -114,8 +110,7 @@ describe('Dashboard Integration Tests', () => {
     // Inactive US Engineering Software Engineer (salary: 90000) - Should be excluded
     await Employee.create({
       employee_code: 'EMP-4',
-      first_name: 'Inactive',
-      last_name: 'Employee',
+      full_name: 'Inactive Employee',
       email: 'inactive.emp@example.com',
       phone: '+1555654321',
       gender: 'OTHER',

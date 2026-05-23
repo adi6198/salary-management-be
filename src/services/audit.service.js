@@ -40,7 +40,7 @@ const getAuditLogsForEmployee = async (employeeId, page = 1, limit = 10) => {
     offset,
     order: [['created_at', 'DESC']],
     include: [
-      { model: User, as: 'changedBy', attributes: ['id', 'first_name', 'last_name', 'email'] }
+      { model: User, as: 'changedBy', attributes: ['id', 'full_name', 'email'] }
     ]
   });
 

@@ -2,8 +2,7 @@ const { validateCreateEmployee, validateUpdateEmployee } = require('../../../src
 
 describe('Employee Validator', () => {
   const validCreatePayload = {
-    first_name: 'John',
-    last_name: 'Doe',
+    full_name: 'John Doe',
     email: 'john.doe@example.com',
     phone: '+1234567890',
     gender: 'MALE',
@@ -28,8 +27,7 @@ describe('Employee Validator', () => {
     it('should fail if required fields are missing', () => {
       const errors = validateCreateEmployee({});
       expect(errors).toBeDefined();
-      expect(errors.first_name).toBeDefined();
-      expect(errors.last_name).toBeDefined();
+      expect(errors.full_name).toBeDefined();
       expect(errors.email).toBeDefined();
       expect(errors.phone).toBeDefined();
       expect(errors.gender).toBeDefined();
@@ -115,7 +113,7 @@ describe('Employee Validator', () => {
 
   describe('validateUpdateEmployee', () => {
     const validUpdatePayload = {
-      first_name: 'Jane',
+      full_name: 'Jane Doe',
       salary_local: 90000.00,
       salary_usd: 90000.00,
       change_reason: 'Annual performance review increment'
@@ -128,7 +126,7 @@ describe('Employee Validator', () => {
 
     it('should fail if change_reason is missing', () => {
       const errors = validateUpdateEmployee({
-        first_name: 'Jane'
+        full_name: 'Jane Doe'
       });
       expect(errors).toBeDefined();
       expect(errors.change_reason).toBe('Change reason is required for updates');
@@ -136,7 +134,7 @@ describe('Employee Validator', () => {
 
     it('should fail if change_reason is empty string', () => {
       const errors = validateUpdateEmployee({
-        first_name: 'Jane',
+        full_name: 'Jane Doe',
         change_reason: '   '
       });
       expect(errors).toBeDefined();

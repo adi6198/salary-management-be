@@ -12,7 +12,20 @@ const app = express();
 app.use(express.json());
 
 // Enable CORS
-app.use(cors());
+const allowedOrigins = [
+  'https://salary-management-fe.vercel.app',
+  'http://localhost:5173',
+  'http://localhost:3000'
+];
+app.use(cors({
+  origin: function (origin, callback) {
+    if (!origin || allowedOrigins.includes(origin) || origin.startsWith('https://salary-management-fe.vercel.app')) {
+      callback(null, true);
+    } else {
+      callback(new Error('Not allowed by CORS'));
+    }
+  }
+}));
 
 // Log requests
 app.use(requestLogger);
@@ -23,6 +36,20 @@ app.use('/health-check', (req, res) => {
 
 // Mount API routes under /api/v1
 app.use('/api/v1', routes);
+
+// Endpoint to trigger seeding
+app.post('/api/v1/seed-employees', (req, res) => {
+  const { exec } = require('child_process');
+  // Run asynchronously and return immediately to avoid timeout
+  exec('node scripts/seed-employees.js', (error, stdout, stderr) => {
+    if (error) {
+      console.error(`Seeding error: ${error.message}`);
+      return;
+    }
+    console.log(`Seeding output: ${stdout}`);
+  });
+  res.status(202).json({ message: 'Seeding process started in the background.' });
+});
 
 // Catch 404 and forward to error handler
 app.use((req, res, next) => {

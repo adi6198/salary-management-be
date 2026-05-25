@@ -12,7 +12,7 @@ This is the backend service for the Salary Management application. It is built w
 
 1. **Clone the repository:**
    ```bash
-   git clone <repository-url>
+   git clone https://github.com/adi6198/salary-management-be
    cd salary-management-be
    ```
 
@@ -27,14 +27,6 @@ This is the backend service for the Salary Management application. It is built w
    cp .env.example .env
    ```
    Update `.env` as needed (e.g., `DB_USER`, `DB_PASSWORD`, `DB_NAME`).
-
-4. **Database Setup:**
-   Ensure PostgreSQL is running and the database specified in `.env` (`DB_NAME`) is created.
-   Then, run migrations and seed the database:
-   ```bash
-   npm run db:migrate
-   npm run db:seed
-   ```
 
 ## Running the Server
 

@@ -1,0 +1,69 @@
+System Architectural Decisions & Trade-offs
+
+This document outlines key technical trade-offs and design decisions made in the Salary Management backend system.
+
+=========================================
+Part 1: Key Architectural Trade-offs
+=========================================
+
+1. Concurrency vs. Throughput: Row-Locking Sequence Generator
+--------------------------------------------------------------
+- Implementation: In [employeeCodeGenerator.js](file:///f:/workspace/salary-management-be/src/utils/employeeCodeGenerator.js#L14), the system applies a row-level write lock (`LOCK.UPDATE` / `SELECT ... FOR UPDATE`) on the last employee record when generating the next sequential employee code.
+- Trade-off:
+  * Pro (Consistency): Guarantees sequential, gap-free, and unique employee codes under concurrent requests. Prevents duplicate key collisions.
+  * Con (Throughput/Latency): Serializes employee creation requests. Concurrent writes are blocked, waiting for preceding transactions to release their locks. Under high write load, this could exhaust connection pools or trigger request timeouts.
+
+2. Transactional Durability vs. Write Latency: Synchronous Audit Logs
+---------------------------------------------------------------------
+- Implementation: In [employee.service.js](file:///f:/workspace/salary-management-be/src/services/employee.service.js#L72), employee mutations and audit log insertions are bundled inside a single atomic database transaction.
+- Trade-off:
+  * Pro (Integrity): Ensures absolute consistency. An employee record cannot be added or modified without a corresponding change record in the audit logs table. If either fails, both roll back.
+  * Con (Write Overhead): Doubles the database write cost per operation (inserts/updates to two separate tables before committing). This increases API response times.
+
+3. Historical Tracking vs. Query Complexity: Soft Deletes
+----------------------------------------------------------
+- Implementation: Deleting an employee updates the `is_active` flag to `false` and records a deactivation reason, instead of running a hard SQL `DELETE`.
+- Trade-off:
+  * Pro (Data Retention): Retains historical data required for auditing, change-tracking, and reporting (e.g., historical payroll cost analysis).
+  * Con (Query Complexity): All read queries (employee lists, dashboard metrics, aggregations) must explicitly filter by `is_active` status to prevent showing deactivated data, increasing the potential for developer error (e.g., forgetting filters on new endpoints).
+
+
+=========================================
+Part 2: Key Design Decisions
+=========================================
+
+1. Manual Dual-Currency Entry (Zero Dependencies vs. Data Integrity)
+---------------------------------------------------------------------
+- Decision: HR managers manually enter both `salary_local` and `salary_usd` rather than the system converting them automatically via a live currency exchange API feed.
+- Rationale:
+  * Zero Runtime Dependencies: Avoids integration risks, costs, and request latency of third-party currency conversion APIs. If a currency API goes down, the system remains fully operational.
+  * Audit Trail Reliability: Ensures that the historical exchange rate applied at the moment of entry remains exactly as the HR manager approved, avoiding historical drift if external rates shift retrospectively.
+  * Acceptable Trade-off: The system accepts the risk of manual input errors and slight mathematical drift in exchange rates to guarantee system availability.
+
+2. Pre-Seeded Lookup Table for Departments (No UI)
+---------------------------------------------------
+- Decision: Departments are backend-managed via migrations and lookup tables rather than offering a client-facing UI for CRUD operations.
+- Rationale:
+  * Data Normalization: Prevents HR managers from creating duplicate or misspelled departments (e.g., "Eng", "Engineering", "Software Eng"), which keeps metrics and dashboards clean.
+  * Low Maintenance: Because department lists change very rarely in typical organizations, handling updates via simple database migrations is more cost-effective than building and maintaining user interfaces.
+
+3. Field-Level Diff-Based Audit Trail
+--------------------------------------
+- Decision: Instead of copying the entire employee record snapshot on every change, the system uses a `diffCalculator` to identify and store only changed fields (old value -> new value).
+- Rationale:
+  * Storage Efficiency: Significantly reduces database storage growth, as most edits only change 1 or 2 fields.
+  * Human Readability: Makes querying change histories much easier to comprehend on a UI timeline compared to parsing complete row diffs.
+
+4. Capture of Complete Initial State in Audit Logs on Creation
+--------------------------------------------------------------
+- Decision: When a new employee is created, the system calculates and stores a full change list by diffing the newly created model against `null` (representing the pre-existence state) in [employee.service.js](file:///f:/workspace/salary-management-be/src/services/employee.service.js#L85).
+- Rationale:
+  * Complete History: Guarantees that the historical audit trail records all starting parameters (e.g., initial salary, initial department) at the exact moment of creation. Without this, tracking would only begin on subsequent updates, making it impossible to reconstruct historical state purely from the audit trail.
+  * Unified Rendering Logic: Allows downstream consumer APIs and frontend components to use the exact same parser for both 'CREATED' and 'UPDATED' events, as both store changes in the same structured field-level diff format.
+
+5. Normalized Schema with Separate Tables for Departments and Job Titles
+------------------------------------------------------------------------
+- Decision: Instead of storing `department` and `job_title` as free-text strings inside the `employees` table, the schema enforces normalized relational tables (`departments` and `job_titles` tables linked via UUID foreign keys).
+- Rationale:
+  * Referential Integrity: Eliminates data inconsistencies, typos, and variations (e.g., "Software Engr" vs. "Software Engineer"), ensuring dashboard aggregation queries (e.g., headcount and salary statistics by department/job title) are 100% accurate.
+  * Centralized Updates: Allows for organization-wide renaming of a department or job title (e.g., "HR" to "People Operations") via a single row update, automatically reflecting across all associated employee profiles without executing costly table-wide scans.

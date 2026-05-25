@@ -67,6 +67,10 @@ module.exports = {
         type: Sequelize.STRING(100),
         allowNull: false
       },
+      state: {
+        type: Sequelize.STRING(100),
+        allowNull: false
+      },
       salary_local: {
         type: Sequelize.DECIMAL(15, 2),
         allowNull: false

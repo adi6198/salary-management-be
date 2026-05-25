@@ -65,8 +65,9 @@ describe('Employee Integration Tests', () => {
           hire_date: '2023-05-01',
           department_id: seededDept.id,
           job_title_id: seededJob.id,
-          country: 'United States',
+          country: 'US',
           city: 'New York',
+          state: 'New York',
           salary_local: 85000.00,
           currency: 'USD',
           salary_usd: 85000.00,
@@ -121,7 +122,7 @@ describe('Employee Integration Tests', () => {
       const response = await request(app)
         .get('/api/v1/employees')
         .set('Authorization', `Bearer ${token}`)
-        .query({ search: 'John', country: 'United States' });
+        .query({ search: 'John', country: 'US' });
 
       expect(response.status).toBe(200);
       expect(response.body.data.length).toBe(1);
@@ -131,7 +132,7 @@ describe('Employee Integration Tests', () => {
       const response = await request(app)
         .get('/api/v1/employees')
         .set('Authorization', `Bearer ${token}`)
-        .query({ country: 'Canada' });
+        .query({ country: 'CA' });
 
       expect(response.status).toBe(200);
       expect(response.body.data.length).toBe(0);

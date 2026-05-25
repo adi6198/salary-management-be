@@ -75,9 +75,16 @@ module.exports = (sequelize, DataTypes) => {
     },
     country: {
       type: DataTypes.STRING(100),
-      allowNull: false
+      allowNull: false,
+      validate: {
+        len: [2, 2]
+      }
     },
     city: {
+      type: DataTypes.STRING(100),
+      allowNull: false
+    },
+    state: {
       type: DataTypes.STRING(100),
       allowNull: false
     },

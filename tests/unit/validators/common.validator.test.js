@@ -29,14 +29,17 @@ describe('Common Validator Utilities', () => {
   });
 
   describe('isISO3166Country', () => {
-    it('should validate proper country names', () => {
-      expect(isISO3166Country('India')).toBe(true);
-      expect(isISO3166Country('United States')).toBe(true);
-      expect(isISO3166Country('United Kingdom')).toBe(true);
+    it('should validate proper ISO 2-character country codes', () => {
+      expect(isISO3166Country('IN')).toBe(true);
+      expect(isISO3166Country('US')).toBe(true);
+      expect(isISO3166Country('GB')).toBe(true);
     });
 
-    it('should invalidate fake country names', () => {
-      expect(isISO3166Country('FakeCountry')).toBe(false);
+    it('should invalidate country names or invalid codes', () => {
+      expect(isISO3166Country('India')).toBe(false);
+      expect(isISO3166Country('United States')).toBe(false);
+      expect(isISO3166Country('USA')).toBe(false);
+      expect(isISO3166Country('XX')).toBe(false);
       expect(isISO3166Country('')).toBe(false);
     });
   });

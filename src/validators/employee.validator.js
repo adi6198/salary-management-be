@@ -34,6 +34,7 @@ const validateEmployeeFields = (data, isUpdate = false) => {
     { field: 'date_of_birth', name: 'Date of birth', required: true },
     { field: 'hire_date', name: 'Hire date', required: true },
     { field: 'city', name: 'City', required: true },
+    { field: 'state', name: 'State', required: true },
     {
       field: 'gender',
       name: 'Gender',
@@ -80,7 +81,7 @@ const validateEmployeeFields = (data, isUpdate = false) => {
       name: 'Country',
       required: true,
       validate: isISO3166Country,
-      message: 'Country must be a valid ISO-3166 country name or code'
+      message: 'Country must be a valid 2-character ISO country code'
     },
     {
       field: 'department_id',

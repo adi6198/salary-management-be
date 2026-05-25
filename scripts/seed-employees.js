@@ -57,11 +57,11 @@ async function seed() {
   const EMPLOYMENT_TYPES = ['FULL_TIME', 'PART_TIME', 'CONTRACT', 'INTERN'];
   
   const locations = [
-    { country: 'US', city: 'San Francisco', currency: 'USD', localMin: 60000, localMax: 180000, toUsd: 1 },
-    { country: 'GB', city: 'London', currency: 'GBP', localMin: 40000, localMax: 100000, toUsd: 1.25 },
-    { country: 'DE', city: 'Berlin', currency: 'EUR', localMin: 45000, localMax: 95000, toUsd: 1.1 },
-    { country: 'IN', city: 'Mumbai', currency: 'INR', localMin: 800000, localMax: 3000000, toUsd: 1 / 83 },
-    { country: 'JP', city: 'Tokyo', currency: 'JPY', localMin: 5000000, localMax: 15000000, toUsd: 1 / 150 }
+    { country: 'US', city: 'San Francisco', state: 'California', currency: 'USD', localMin: 60000, localMax: 180000, toUsd: 1 },
+    { country: 'GB', city: 'London', state: 'Greater London', currency: 'GBP', localMin: 40000, localMax: 100000, toUsd: 1.25 },
+    { country: 'DE', city: 'Berlin', state: 'Berlin', currency: 'EUR', localMin: 45000, localMax: 95000, toUsd: 1.1 },
+    { country: 'IN', city: 'Mumbai', state: 'Maharashtra', currency: 'INR', localMin: 800000, localMax: 3000000, toUsd: 1 / 83 },
+    { country: 'JP', city: 'Tokyo', state: 'Tokyo', currency: 'JPY', localMin: 5000000, localMax: 15000000, toUsd: 1 / 150 }
   ];
 
   const IGNORED_FIELDS = new Set([
@@ -132,6 +132,7 @@ async function seed() {
         job_title_id: job.id,
         country: loc.country,
         city: loc.city,
+        state: loc.state,
         salary_local: localSalary,
         currency: loc.currency,
         salary_usd: usdSalary,

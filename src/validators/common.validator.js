@@ -11,9 +11,9 @@ const isEnum = (value, enumValues) => {
   return Array.isArray(enumValues) && enumValues.includes(value);
 };
 
-const isISO3166Country = (name) => {
-  if (typeof name !== 'string') return false;
-  return !!countries.getAlpha2Code(name, 'en') || countries.isValid(name);
+const isISO3166Country = (code) => {
+  if (typeof code !== 'string' || code.length !== 2) return false;
+  return countries.isValid(code);
 };
 
 const isRequired = (value) => {

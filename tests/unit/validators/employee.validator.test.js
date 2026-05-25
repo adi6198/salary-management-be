@@ -10,8 +10,9 @@ describe('Employee Validator', () => {
     hire_date: '2023-05-01',
     department_id: '8a9f0e2b-7c3d-4e5f-8a9b-0c1d2e3f4a5b',
     job_title_id: '9b0f1e3c-8d4e-5f6a-9b0c-1d2e3f4a5b6c',
-    country: 'United States',
+    country: 'US',
     city: 'New York',
+    state: 'New York',
     salary_local: 85000.00,
     currency: 'USD',
     salary_usd: 85000.00,
@@ -37,6 +38,7 @@ describe('Employee Validator', () => {
       expect(errors.job_title_id).toBeDefined();
       expect(errors.country).toBeDefined();
       expect(errors.city).toBeDefined();
+      expect(errors.state).toBeDefined();
       expect(errors.salary_local).toBeDefined();
       expect(errors.currency).toBeDefined();
       expect(errors.salary_usd).toBeDefined();
@@ -96,7 +98,7 @@ describe('Employee Validator', () => {
         country: 'FakeCountryName'
       });
       expect(errorsCountry).toBeDefined();
-      expect(errorsCountry.country).toBe('Country must be a valid ISO-3166 country name or code');
+      expect(errorsCountry.country).toBe('Country must be a valid 2-character ISO country code');
     });
 
     it('should fail if foreign keys are not valid UUIDs', () => {

@@ -1,8 +1,8 @@
 # Salary Management Backend — Architecture & System Design
 
-> **Version**: 1.3 (Final)  
-> **Date**: 2026-05-22  
-> **Status**: Approved  
+> **Version**: 1.4 (Updated post-implementation)  
+> **Date**: 2026-05-25  
+> **Status**: Final (Reflecting actual code implementation)  
 > **Source**: [PRODUCT_REQUIREMENTS.md](file:///f:/workspace/salary-management-be/PRODUCT_REQUIREMENTS.md) / [v3-final-product-requirements.md](file:///f:/workspace/salary-management-be/docs/requirements/v3-final-product-requirements.md)
 
 ---
@@ -14,12 +14,12 @@
 | **Backend** | Node.js + Express + **JavaScript** | REST API, no TypeScript |
 | **Database** | PostgreSQL | Relational, strong for aggregation queries |
 | **ORM** | **Sequelize** | Migrations, seeding, model definitions. Pairs with `sequelize-mock` for TDD |
-| **Auth** | JWT (Bearer token in `Authorization` header) | `bcrypt` for password hashing, `jsonwebtoken` for tokens. **24-hour expiry, no refresh token** |
+| **Auth** | JWT (Bearer token in `Authorization` header) | `bcryptjs` for password hashing, `jsonwebtoken` for tokens. **24-hour expiry, no refresh token** |
 | **Validation** | **Custom validators** | Lightweight validation functions — no external library |
 | **Logging** | **Winston** | Structured JSON logging with levels (error, warn, info, debug) |
-| **Country Data** | **`i18n-iso-countries`** | ISO 3166 country list — enforced on both frontend and backend |
-| **Testing** | **Jest** + **sequelize-mock** | TDD approach — write tests first |
-| **Repo Strategy** | Separate repos | Backend = `salary-management-be`, Frontend = separate |
+| **Country Data** | **`i18n-iso-countries`** | ISO 3166 2-character country codes — enforced on both frontend and backend |
+| **Testing** | **Jest** + **sequelize-mock** + **supertest** | TDD approach — unit & integration test coverage |
+| **Repo Strategy** | Separate repos | Backend = `salary-management-be`, Frontend = `salary-management-fe` |
 
 ### Why Sequelize over Prisma?
 
@@ -57,7 +57,7 @@
 > | **Audit** | Referenced as `changed_by` in audit logs | Referenced as the **subject** of audit logs |
 > | **Count** | Very few (1–5 admins) | Hundreds to thousands |
 >
-> An HR manager (user) managing 500 employee records is **not** themselves an employee record. Merging them would conflate authentication concerns with HR data, violating the **Single Responsibility Principle**.
+> An HR manager (user) managing employee records is **not** themselves an employee record. Merging them would conflate authentication concerns with HR data, violating the **Single Responsibility Principle**.
 >
 > The `user_id` column on the `employees` table creates an **optional link** between the two — a user account _can_ be associated with an employee record, but they remain separate entities.
 
@@ -73,21 +73,25 @@
 
 ### ERD (Entity-Relationship Diagram)
 
+![Entity-Relationship Diagram](images/database_erd.png)
+
+<details>
+<summary>Show Mermaid Source</summary>
+
 ```mermaid
 erDiagram
-    USERS {
+    users {
         uuid id PK
         varchar email UK
         varchar password_hash
-        varchar first_name
-        varchar last_name
+        varchar full_name
         enum role "HR_MANAGER"
         boolean is_active "default true"
         timestamp created_at
         timestamp updated_at
     }
 
-    DEPARTMENTS {
+    departments {
         uuid id PK
         varchar name UK
         boolean is_active "default true"
@@ -95,7 +99,7 @@ erDiagram
         timestamp updated_at
     }
 
-    JOB_TITLES {
+    job_titles {
         uuid id PK
         varchar name UK
         boolean is_active "default true"
@@ -103,12 +107,11 @@ erDiagram
         timestamp updated_at
     }
 
-    EMPLOYEES {
+    employees {
         uuid id PK
         varchar employee_code UK "auto-generated EMP-0001"
         uuid user_id FK "nullable, unique -> users.id"
-        varchar first_name
-        varchar last_name
+        varchar full_name
         varchar email UK
         varchar phone
         enum gender "MALE|FEMALE|OTHER|PREFER_NOT_TO_SAY"
@@ -116,8 +119,9 @@ erDiagram
         date hire_date
         uuid department_id FK
         uuid job_title_id FK
-        varchar country "ISO 3166 validated"
+        varchar country "ISO 3166 2-char code validated"
         varchar city
+        varchar state
         decimal salary_local "precision 15,2"
         varchar currency "e.g. INR, GBP, EUR"
         decimal salary_usd "precision 15,2"
@@ -129,7 +133,7 @@ erDiagram
         timestamp updated_at
     }
 
-    AUDIT_LOGS {
+    audit_logs {
         uuid id PK
         uuid employee_id FK
         enum action "CREATED|UPDATED|DELETED"
@@ -139,26 +143,26 @@ erDiagram
         timestamp created_at
     }
 
-    USERS ||--o| EMPLOYEES : "user_id"
-    USERS ||--o{ AUDIT_LOGS : "changed_by"
-    DEPARTMENTS ||--o{ EMPLOYEES : "department_id"
-    JOB_TITLES ||--o{ EMPLOYEES : "job_title_id"
-    EMPLOYEES ||--o{ AUDIT_LOGS : "employee_id"
+    users ||--o| employees : "user_id"
+    users ||--o{ audit_logs : "changed_by"
+    departments ||--o{ employees : "department_id"
+    job_titles ||--o{ employees : "job_title_id"
+    employees ||--o{ audit_logs : "employee_id"
 ```
+</details>
 
 ---
 
 ### 2.1 `users` Table
 
-Stores login accounts for authentication and audit identity. Includes `first_name` and `last_name` so audit trail entries can display the user's name directly without extra joins.
+Stores login accounts for authentication and audit identity. Includes `full_name` so audit trail entries can display the user's name directly without extra joins.
 
 | Column | Type | Constraints | Notes |
 |--------|------|-------------|-------|
 | `id` | `UUID` | PK, default `gen_random_uuid()` | |
 | `email` | `VARCHAR(255)` | UNIQUE, NOT NULL | Login identifier |
 | `password_hash` | `VARCHAR(255)` | NOT NULL | bcrypt hash |
-| `first_name` | `VARCHAR(100)` | NOT NULL | Displayed in audit trail `changedBy` |
-| `last_name` | `VARCHAR(100)` | NOT NULL | Displayed in audit trail `changedBy` |
+| `full_name` | `VARCHAR(200)` | NOT NULL | Displayed in audit trail `changedBy` |
 | `role` | `ENUM('HR_MANAGER')` | NOT NULL, default `'HR_MANAGER'` | Single role for v1 |
 | `is_active` | `BOOLEAN` | NOT NULL, default `true` | |
 | `created_at` | `TIMESTAMPTZ` | NOT NULL, default `now()` | |
@@ -209,20 +213,20 @@ Core table. Supports soft-delete via `is_active` + `deactivated_on` + `deactivat
 | `id` | `UUID` | PK, default `gen_random_uuid()` | |
 | `employee_code` | `VARCHAR(20)` | UNIQUE, NOT NULL | **Auto-generated** by backend: `EMP-0001`, `EMP-0002`, etc. |
 | `user_id` | `UUID` | FK → `users.id`, UNIQUE, NULLABLE | Optional link to a login account. One-to-one. |
-| `first_name` | `VARCHAR(100)` | NOT NULL | |
-| `last_name` | `VARCHAR(100)` | NOT NULL | |
+| `full_name` | `VARCHAR(200)` | NOT NULL | Combined name field |
 | `email` | `VARCHAR(255)` | UNIQUE, NOT NULL | |
 | `phone` | `VARCHAR(20)` | NOT NULL | |
 | `gender` | `ENUM` | NOT NULL | `MALE`, `FEMALE`, `OTHER`, `PREFER_NOT_TO_SAY` |
 | `date_of_birth` | `DATE` | NOT NULL | Mandatory |
 | `hire_date` | `DATE` | NOT NULL | |
-| `department_id` | `UUID` | FK → `departments.id`, NOT NULL | Selected from lookup |
-| `job_title_id` | `UUID` | FK → `job_titles.id`, NOT NULL | Selected from lookup |
-| `country` | `VARCHAR(100)` | NOT NULL | Validated against `i18n-iso-countries` ISO 3166 list |
+| `department_id` | `UUID` | FK → `departments.id`, NOT NULL | Selected from active lookup |
+| `job_title_id` | `UUID` | FK → `job_titles.id`, NOT NULL | Selected from active lookup |
+| `country` | `VARCHAR(100)` | NOT NULL | Validated 2-character ISO country code (e.g. IN, US, GB) |
 | `city` | `VARCHAR(100)` | NOT NULL | Mandatory |
+| `state` | `VARCHAR(100)` | NOT NULL | Mandatory |
 | `salary_local` | `DECIMAL(15,2)` | NOT NULL | Local currency amount |
 | `currency` | `VARCHAR(3)` | NOT NULL | ISO 4217 code (INR, GBP, EUR, USD) |
-| `salary_usd` | `DECIMAL(15,2)` | NOT NULL | USD equivalent, manually entered |
+| `salary_usd` | `DECIMAL(15,2)` | NOT NULL | USD equivalent |
 | `employment_type` | `ENUM` | NOT NULL | `FULL_TIME`, `PART_TIME`, `CONTRACT`, `INTERN` |
 | `is_active` | `BOOLEAN` | NOT NULL, default `true` | `false` = soft-deleted |
 | `deactivation_reason` | `ENUM` | NULLABLE | `RESIGNED`, `TERMINATED`, `END_OF_CONTRACT`. Set on soft-delete |
@@ -238,7 +242,7 @@ Core table. Supports soft-delete via `is_active` + `deactivated_on` + `deactivat
 
 **Indexes**:
 - `UNIQUE(employee_code)`
-- `UNIQUE(user_id)` — one-to-one relationship, at most one employee per user
+- `UNIQUE(user_id)` — one-to-one relationship
 - `UNIQUE(email)`
 - `INDEX(department_id)`
 - `INDEX(job_title_id)`
@@ -269,24 +273,28 @@ Immutable append-only log. One row per change event.
 ```json
 // For CREATED — snapshot of all initial values
 [
-  { "field": "first_name", "oldValue": null, "newValue": "Jane" },
-  { "field": "salary_local", "oldValue": null, "newValue": 8500000 }
+  { "field": "full_name", "oldValue": null, "newValue": "Jane Doe" },
+  { "field": "salary_local", "oldValue": null, "newValue": 8500000.00 }
 ]
 
 // For UPDATED — only changed fields
 [
-  { "field": "salary_local", "oldValue": 8000000, "newValue": 8500000 },
-  { "field": "salary_usd", "oldValue": 96000, "newValue": 102000 }
+  { "field": "salary_local", "oldValue": 8000000.00, "newValue": 8500000.00 },
+  { "field": "salary_usd", "oldValue": 96000.00, "newValue": 102000.00 }
 ]
 
-// For DELETED — deactivation captured, changes = []
-[]
+// For DELETED — deactivation captured
+[
+  { "field": "is_active", "oldValue": true, "newValue": false },
+  { "field": "deactivation_reason", "oldValue": null, "newValue": "RESIGNED" },
+  { "field": "deactivated_on", "oldValue": null, "newValue": "2026-05-15" }
+]
 ```
 
 **Indexes**:
 - `INDEX(employee_id)`
 - `INDEX(changed_by)`
-- `INDEX(created_at DESC)` — for "most recent first" queries
+- `INDEX(created_at DESC)`
 
 ---
 
@@ -301,129 +309,102 @@ Immutable append-only log. One row per change event.
 
 | Method | Endpoint | Description | Auth Required | Request Body | Response |
 |--------|----------|-------------|:---:|--------------|----------|
-| `POST` | `/auth/login` | Login with email & password | ❌ | `{ email, password }` | `{ token, user: { id, email, firstName, lastName, role } }` |
-| `GET` | `/auth/me` | Get current user profile | ✅ | — | `{ id, email, firstName, lastName, role }` |
-
-> [!NOTE]
-> No registration endpoint — HR manager accounts are seeded or created via a CLI/admin script. Password reset is skipped for v1.
+| `POST` | `/auth/login` | Login with email & password | ❌ | `{ "email": "...", "password": "..." }` | `{ "token": "...", "user": { "id": "...", "email": "...", "fullName": "...", "role": "..." } }` |
+| `GET` | `/auth/me` | Get current user profile | ✅ | — | `{ "id": "...", "email": "...", "fullName": "...", "role": "..." }` |
 
 ---
 
 ### 3.2 Employees (CRUD)
+
+All requests and responses map values natively using snake_case properties. Note that the frontend client converts these properties to camelCase transparently.
 
 | Method | Endpoint | Description | Auth | Request Body / Query Params |
 |--------|----------|-------------|:---:|-----------------------------|
 | `POST` | `/employees` | Create a new employee | ✅ | See [Create Body](#create-employee-body) |
 | `GET` | `/employees` | List employees (paginated, filtered, sorted) | ✅ | See [Query Params](#list-employees-query-params) |
 | `GET` | `/employees/:id` | Get a single employee by ID | ✅ | — |
-| `PUT` | `/employees/:id` | Update an employee (full update) | ✅ | See [Update Body](#update-employee-body) |
-| `DELETE` | `/employees/:id` | Soft-delete an employee | ✅ | See [Delete Body](#delete-employee-body) |
+| `PUT` | `/employees/:id` | Update / Reactivate an employee | ✅ | See [Update Body](#update-employee-body) |
+| `DELETE` | `/employees/:id` | Soft-delete / Deactivate an employee | ✅ | See [Delete Body](#delete-employee-body) |
 
 #### Create Employee Body
 
 ```json
 {
-  "firstName": "Jane",
-  "lastName": "Doe",
+  "full_name": "Jane Doe",
   "email": "jane.doe@company.com",
   "phone": "+91-9876543210",
   "gender": "FEMALE",
-  "dateOfBirth": "1992-03-15",
-  "hireDate": "2024-01-10",
-  "departmentId": "uuid-here",
-  "jobTitleId": "uuid-here",
-  "country": "India",
+  "date_of_birth": "1992-03-15",
+  "hire_date": "2024-01-10",
+  "department_id": "8a9f0e2b-7c3d-4e5f-8a9b-0c1d2e3f4a5b",
+  "job_title_id": "9b0f1e3c-8d4e-5f6a-9b0c-1d2e3f4a5b6c",
+  "country": "IN",
   "city": "Bangalore",
-  "salaryLocal": 8500000,
+  "state": "Karnataka",
+  "salary_local": 8500000.00,
   "currency": "INR",
-  "salaryUsd": 102000,
-  "employmentType": "FULL_TIME"
+  "salary_usd": 102000.00,
+  "employment_type": "FULL_TIME"
 }
 ```
 
-> [!NOTE]
-> `employeeCode` is auto-generated by the backend. `user_id` is not set at creation. `country` is validated against the ISO 3166 list. All fields above are required.
-
 #### Update Employee Body
 
+To update details (Note: `email` and `employee_code` are read-only and ignored in updates):
 ```json
 {
-  "firstName": "Jane",
-  "lastName": "Smith",
-  "salaryLocal": 9000000,
-  "salaryUsd": 108000,
-  "changeReason": "Annual salary revision"
+  "full_name": "Jane Smith",
+  "salary_local": 9000000.00,
+  "salary_usd": 108000.00,
+  "change_reason": "Annual salary revision"
+}
+```
+
+To reactivate an employee:
+```json
+{
+  "is_active": true,
+  "change_reason": "Employee returning from sabbatical"
 }
 ```
 
 > [!IMPORTANT]
-> `changeReason` is **required** for every update and delete. The API returns `400` if it's missing.
+> `change_reason` is **required** for every update and delete request.
 
 #### Delete Employee Body
 
 ```json
 {
-  "changeReason": "Employee resigned from the organization",
-  "deactivationReason": "RESIGNED",
-  "deactivatedOn": "2026-05-15"
+  "change_reason": "Employee resigned from the organization",
+  "deactivation_reason": "RESIGNED",
+  "deactivated_on": "2026-05-15"
 }
 ```
-
-> [!IMPORTANT]
-> All three fields are **required** for deletion:
-> - `changeReason` — free text for the audit log
-> - `deactivationReason` — enum: `RESIGNED`, `TERMINATED`, `END_OF_CONTRACT`
-> - `deactivatedOn` — date of deactivation (last working day)
 
 #### List Employees Query Params
 
 ```
 GET /api/v1/employees?
-  status=active|inactive|all          # default: active
-  &search=jane                        # searches first_name, last_name, email, employee_code
-  &department=uuid                    # filter by department ID
-  &jobTitle=uuid                      # filter by job title ID
-  &country=India                      # filter by country (ISO name)
-  &city=Bangalore                     # filter by city
+  is_active=true|false|all            # default: true
+  &search=jane                        # searches full_name, email, employee_code
+  &department_id=uuid                 # filter by department ID
+  &job_title_id=uuid                  # filter by job title ID
+  &country=IN                         # filter by country code (2-character ISO)
   &gender=FEMALE                      # filter by gender
-  &employmentType=FULL_TIME           # filter by employment type
-  &currency=INR                       # filter by currency
-  &sortBy=name|hireDate|department|salary  # default: name
-  &sortOrder=asc|desc                 # default: asc
+  &employment_type=FULL_TIME          # filter by employment type
+  &sort=name|hire_date|department|salary # default: created_at
+  &order=asc|desc                     # default: asc
   &page=1                            # default: 1
-  &pageSize=20                       # default: 20, max: 100
-```
-
-**Response** (paginated):
-```json
-{
-  "success": true,
-  "data": [
-    {
-      "id": "uuid",
-      "employeeCode": "EMP-0001",
-      "firstName": "Jane",
-      "department": { "id": "uuid", "name": "Engineering" },
-      "jobTitle": { "id": "uuid", "name": "Senior Software Engineer" },
-      ...
-    }
-  ],
-  "pagination": {
-    "page": 1,
-    "pageSize": 20,
-    "totalItems": 142,
-    "totalPages": 8
-  }
-}
+  &limit=10                          # default: 10
 ```
 
 ---
 
 ### 3.3 Departments
 
-| Method | Endpoint | Description | Auth | Notes |
-|--------|----------|-------------|:---:|-------|
-| `GET` | `/departments` | List all active departments | ✅ | For frontend dropdown |
+| Method | Endpoint | Description | Auth |
+|--------|----------|-------------|:---:|
+| `GET` | `/departments` | List active departments | ✅ |
 
 **Response**:
 ```json
@@ -440,9 +421,9 @@ GET /api/v1/employees?
 
 ### 3.4 Job Titles
 
-| Method | Endpoint | Description | Auth | Notes |
-|--------|----------|-------------|:---:|-------|
-| `GET` | `/job-titles` | List all active job titles | ✅ | For frontend dropdown |
+| Method | Endpoint | Description | Auth |
+|--------|----------|-------------|:---:|
+| `GET` | `/job-titles` | List active job titles | ✅ |
 
 **Response**:
 ```json
@@ -461,11 +442,11 @@ GET /api/v1/employees?
 
 | Method | Endpoint | Description | Auth |
 |--------|----------|-------------|:---:|
-| `GET` | `/employees/:id/audit-logs` | Get change history for an employee | ✅ |
+| `GET` | `/employees/:employeeId/audit-logs` | Get change history for an employee | ✅ |
 
 **Query Params**:
 ```
-?page=1&pageSize=20
+?page=1&limit=10
 ```
 
 **Response**:
@@ -476,21 +457,20 @@ GET /api/v1/employees?
     {
       "id": "uuid",
       "action": "UPDATED",
-      "changeReason": "Annual salary revision",
+      "change_reason": "Annual salary revision",
       "changes": [
-        { "field": "salaryLocal", "oldValue": 8500000, "newValue": 9000000 },
-        { "field": "salaryUsd", "oldValue": 102000, "newValue": 108000 }
+        { "field": "salary_local", "oldValue": 8500000.00, "newValue": 9000000.00 },
+        { "field": "salary_usd", "oldValue": 102000.00, "newValue": 108000.00 }
       ],
       "changedBy": {
         "id": "uuid",
         "email": "admin@company.com",
-        "firstName": "Admin",
-        "lastName": "User"
+        "fullName": "Admin User"
       },
-      "createdAt": "2026-05-21T10:30:00Z"
+      "created_at": "2026-05-21T10:30:00Z"
     }
   ],
-  "pagination": { "page": 1, "pageSize": 20, "totalItems": 5, "totalPages": 1 }
+  "pagination": { "page": 1, "limit": 10, "total": 1, "totalPages": 1 }
 }
 ```
 
@@ -498,49 +478,94 @@ GET /api/v1/employees?
 
 ### 3.6 Dashboard / Metrics
 
-All dashboard routes return **aggregated data** computed from active employees only.
+Dashboard endpoints return aggregated, country-specific or cross-tab dataset representations of salary metrics computed on active employees only.
 
-#### 3.6a Headcount
+#### 1. Salary Summary by Country
+- **Endpoint**: `GET /api/v1/dashboard/salary/summary`
+- **Description**: Returns min, max, average salary, and headcount grouped by country. Salaries are represented in USD.
+- **Response**:
+  ```json
+  {
+    "success": true,
+    "data": [
+      {
+        "country": "US",
+        "headcount": "5",
+        "min_salary": "60000.00",
+        "max_salary": "120000.00",
+        "average_salary": "85000.00"
+      }
+    ]
+  }
+  ```
 
-| Method | Endpoint | Description | Response Shape |
-|--------|----------|-------------|----------------|
-| `GET` | `/dashboard/headcount/summary` | Total active + by gender | `{ total, byGender: { MALE, FEMALE, OTHER, PREFER_NOT_TO_SAY } }` |
-| `GET` | `/dashboard/headcount/by-department` | Headcount by department | `[{ department, count }]` |
-| `GET` | `/dashboard/headcount/by-country` | Headcount by country | `[{ country, count }]` |
-| `GET` | `/dashboard/headcount/by-department-country` | Headcount by department × country | `[{ department, country, count }]` |
-| `GET` | `/dashboard/headcount/by-role-country` | Headcount by job title × country | `[{ jobTitle, country, count }]` |
-| `GET` | `/dashboard/headcount/by-employment-type` | Headcount by employment type | `[{ employmentType, count }]` |
+#### 2. Average Salary by Department
+- **Endpoint**: `GET /api/v1/dashboard/salary/average-by-department`
+- **Description**: Returns average salary (USD) and headcount grouped by department.
+- **Response**:
+  ```json
+  {
+    "success": true,
+    "data": [
+      {
+        "name": "Engineering",
+        "average_salary": "78000.00",
+        "headcount": "15"
+      }
+    ]
+  }
+  ```
 
-#### 3.6b Salary Statistics
+#### 3. Average Salary by Department & Country (Cross-tab)
+- **Endpoint**: `GET /api/v1/dashboard/salary/average-by-department-country`
+- **Description**: Cross-tab list of average salary (USD) and headcount per department, grouped by country.
+- **Response**:
+  ```json
+  {
+    "success": true,
+    "data": [
+      {
+        "country": "US",
+        "Engineering": { "average_salary": "95000.00", "headcount": "8" },
+        "HR": { "average_salary": "65000.00", "headcount": "2" }
+      }
+    ]
+  }
+  ```
 
-| Method | Endpoint | Description | Currency | Response Shape |
-|--------|----------|-------------|----------|----------------|
-| `GET` | `/dashboard/salary/overall` | Overall min/max/avg | USD | `{ min, max, avg }` |
-| `GET` | `/dashboard/salary/by-country` | By country | Local | `[{ country, currency, min, max, avg }]` |
-| `GET` | `/dashboard/salary/by-department` | By department | USD | `[{ department, min, max, avg }]` |
-| `GET` | `/dashboard/salary/by-department-country` | By department × country | Local | `[{ department, country, currency, min, max, avg }]` |
-| `GET` | `/dashboard/salary/by-job-title` | By job title | USD | `[{ jobTitle, min, max, avg }]` |
-| `GET` | `/dashboard/salary/by-job-title-country` | By job title × country | Local | `[{ jobTitle, country, currency, min, max, avg }]` |
+#### 4. Average Salary by Job Title
+- **Endpoint**: `GET /api/v1/dashboard/salary/average-by-job-title`
+- **Description**: Returns average salary (USD) and headcount grouped by job title.
+- **Response**:
+  ```json
+  {
+    "success": true,
+    "data": [
+      {
+        "name": "Software Engineer",
+        "average_salary": "72000.00",
+        "headcount": "10"
+      }
+    ]
+  }
+  ```
 
-#### 3.6c Gender Pay Analysis
-
-| Method | Endpoint | Description | Currency | Response Shape |
-|--------|----------|-------------|----------|----------------|
-| `GET` | `/dashboard/gender-pay/overall` | Avg salary by gender | USD | `[{ gender, avgSalary }]` |
-| `GET` | `/dashboard/gender-pay/by-department` | By department | USD | `[{ department, genders: [{ gender, avgSalary }] }]` |
-| `GET` | `/dashboard/gender-pay/by-department-country` | By dept × country | Local | `[{ department, country, currency, genders: [{ gender, avgSalary }] }]` |
-
----
-
-### 3.7 Export
-
-| Method | Endpoint | Description | Auth |
-|--------|----------|-------------|:---:|
-| `GET` | `/employees/export/csv` | Export filtered employee list as CSV | ✅ |
-
-Accepts the **same query params** as `GET /employees` (filters, sorting, status) but returns a CSV file download instead of JSON.
-
-**Response**: `Content-Type: text/csv` with `Content-Disposition: attachment; filename="employees_export_2026-05-22.csv"`
+#### 5. Average Salary by Job Title & Country (Cross-tab)
+- **Endpoint**: `GET /api/v1/dashboard/salary/average-by-job-title-country`
+- **Description**: Cross-tab list of average salary (USD) and headcount per job title, grouped by country.
+- **Response**:
+  ```json
+  {
+    "success": true,
+    "data": [
+      {
+        "country": "US",
+        "Software Engineer": { "average_salary": "90000.00", "headcount": "6" },
+        "Analyst": { "average_salary": "0.00", "headcount": 0 }
+      }
+    ]
+  }
+  ```
 
 ---
 
@@ -548,19 +573,24 @@ Accepts the **same query params** as `GET /employees` (filters, sorting, status)
 
 ### 4.1 High-Level System Architecture
 
+![High-Level System Architecture](images/system_architecture.png)
+
+<details>
+<summary>Show Mermaid Source</summary>
+
 ```mermaid
 graph TB
     subgraph Client["Frontend - React + Vite"]
         UI["React UI"]
-        AuthCtx["Auth Context<br/>(JWT Storage)"]
-        API_Client["Axios / Fetch Client"]
+        AuthCtx["Auth Context (JWT Storage)"]
+        API_Client["Axios Client (client.js)"]
     end
 
     subgraph Server["Backend - Node.js + Express + JS"]
         MW["Middleware Layer"]
         CORS["CORS"]
         Logger["Winston Logger"]
-        Auth_MW["Auth Middleware<br/>(JWT Verify)"]
+        Auth_MW["Auth Middleware (JWT Verify)"]
         Validate["Custom Validators"]
 
         subgraph MVC["MVC Architecture"]
@@ -571,7 +601,6 @@ graph TB
                 JT_C["jobTitleController"]
                 Audit_C["auditController"]
                 Dash_C["dashboardController"]
-                Export_C["exportController"]
             end
 
             subgraph Services["Services (Business Logic)"]
@@ -579,7 +608,6 @@ graph TB
                 Emp_S["employeeService"]
                 Audit_S["auditService"]
                 Dash_S["dashboardService"]
-                Export_S["exportService"]
             end
 
             subgraph Models["Models (M)"]
@@ -605,7 +633,7 @@ graph TB
     end
 
     UI --> API_Client
-    API_Client -->|"HTTP + JWT"| MW
+    API_Client -->|"HTTP + JWT (camel/snake converter)"| MW
     MW --> CORS --> Logger --> Auth_MW --> Validate
     Validate --> Controllers
     Controllers --> Services
@@ -613,8 +641,14 @@ graph TB
     Models --> Seq
     Seq --> DB
 ```
+</details>
 
 ### 4.2 MVC Request Flow (Update Employee Example)
+
+![MVC Request Flow](images/mvc_request_flow.png)
+
+<details>
+<summary>Show Mermaid Source</summary>
 
 ```mermaid
 sequenceDiagram
@@ -626,7 +660,7 @@ sequenceDiagram
     participant M as Employee Model
     participant DB as PostgreSQL
 
-    FE->>MW: PUT /api/v1/employees/:id<br/>Authorization: Bearer jwt<br/>Body: { firstName, salaryLocal, changeReason }
+    FE->>MW: PUT /api/v1/employees/:id<br/>Authorization: Bearer jwt<br/>Body: { full_name, salary_local, change_reason }
     MW->>MW: Winston logs request
     MW->>MW: Verify JWT → extract userId
     MW->>MW: Custom validator checks body
@@ -640,277 +674,102 @@ sequenceDiagram
     S->>DB: BEGIN TRANSACTION
     S->>M: employee.update({ ...changes })
     M->>DB: UPDATE employees SET ... WHERE id = :id
-    S->>A: createAuditLog(employeeId, UPDATED, changes, reason, userId)
+    S->>A: createAuditEntry(employeeId, UPDATED, changes, reason, userId)
     A->>DB: INSERT INTO audit_logs (...)
     S->>DB: COMMIT
     S-->>C: Updated employee
     C->>C: Winston logs response
     C-->>FE: 200 OK { success: true, data: employee }
 ```
+</details>
 
-### 4.3 Backend Folder Structure (MVC + SOLID + DRY)
+### 4.3 Backend Folder Structure
 
 ```
 salary-management-be/
 ├── src/
-│   ├── index.js                     # App entry point — starts server
-│   ├── app.js                       # Express app setup, middleware registration
+│   ├── index.js                     # App entry point
+│   ├── app.js                       # Express app setup, CORS, Seeding middleware
 │   │
 │   ├── config/
-│   │   ├── env.js                   # Environment variables (dotenv)
-│   │   ├── database.js              # Sequelize instance + connection config
-│   │   └── logger.js                # Winston logger configuration
+│   │   ├── env.js                   # Environment variables
+│   │   └── database.js              # Sequelize instance
 │   │
-│   ├── models/                      # (M) Sequelize model definitions
-│   │   ├── index.js                 # Model aggregator + associations
+│   ├── models/                      # (M) Sequelize models
+│   │   ├── index.js                 # Model aggregator & associations
 │   │   ├── user.model.js
 │   │   ├── department.model.js
 │   │   ├── jobTitle.model.js
 │   │   ├── employee.model.js
 │   │   └── auditLog.model.js
 │   │
-│   ├── controllers/                 # (C) Request handlers — thin, delegates to services
+│   ├── controllers/                 # (C) Request handlers
 │   │   ├── auth.controller.js
 │   │   ├── employee.controller.js
 │   │   ├── department.controller.js
 │   │   ├── jobTitle.controller.js
 │   │   ├── audit.controller.js
-│   │   ├── dashboard.controller.js
-│   │   └── export.controller.js
+│   │   └── dashboard.controller.js
 │   │
-│   ├── services/                    # Business logic — reusable, testable
+│   ├── services/                    # Business logic
 │   │   ├── auth.service.js
 │   │   ├── employee.service.js
 │   │   ├── audit.service.js
-│   │   ├── dashboard.service.js
-│   │   └── export.service.js
+│   │   └── dashboard.service.js
 │   │
-│   ├── routes/                      # Route definitions — maps URLs to controllers
+│   ├── routes/                      # Route definitions
 │   │   ├── index.js                 # Route aggregator (/api/v1/...)
 │   │   ├── auth.routes.js
 │   │   ├── employee.routes.js
 │   │   ├── department.routes.js
 │   │   ├── jobTitle.routes.js
 │   │   ├── audit.routes.js
-│   │   ├── dashboard.routes.js
-│   │   └── export.routes.js
+│   │   └── dashboard.routes.js
 │   │
 │   ├── middleware/                   # Cross-cutting concerns
 │   │   ├── auth.middleware.js        # JWT verification
-│   │   ├── validate.middleware.js    # Runs custom validators on req
+│   │   ├── validate.middleware.js    # Payload validator runner
 │   │   ├── errorHandler.middleware.js # Global error handler
 │   │   └── requestLogger.middleware.js # Winston request logging
 │   │
-│   ├── validators/                  # Custom validation functions (no external library)
-│   │   ├── auth.validator.js        # Login payload rules
-│   │   ├── employee.validator.js    # Create/update/delete payload rules
-│   │   └── common.validator.js      # Shared: isUUID, isEnum, isISO3166Country, etc.
+│   ├── validators/                  # Custom validations
+│   │   ├── auth.validator.js
+│   │   ├── employee.validator.js
+│   │   └── common.validator.js
 │   │
 │   ├── errors/                      # Custom error classes
-│   │   ├── AppError.js              # Base error class
+│   │   ├── AppError.js
 │   │   ├── ValidationError.js
 │   │   ├── AuthenticationError.js
 │   │   ├── NotFoundError.js
 │   │   └── ConflictError.js
 │   │
-│   └── utils/                       # Pure utility functions — no business logic
-│       ├── jwt.js                   # Token sign/verify helpers
-│       ├── password.js              # bcrypt hash/compare
-│       ├── pagination.js            # Pagination helper
-│       ├── diffCalculator.js        # Field-level diff for audit trail
-│       ├── csvBuilder.js            # CSV generation utility
-│       ├── employeeCodeGenerator.js # Auto-generate EMP-XXXX codes
-│       └── apiResponse.js           # Standardized success/error response builders
-│
-├── tests/                           # TDD — tests written before implementation
-│   ├── unit/
-│   │   ├── services/
-│   │   │   ├── auth.service.test.js
-│   │   │   ├── employee.service.test.js
-│   │   │   ├── audit.service.test.js
-│   │   │   ├── dashboard.service.test.js
-│   │   │   └── export.service.test.js
-│   │   ├── utils/
-│   │   │   ├── diffCalculator.test.js
-│   │   │   ├── pagination.test.js
-│   │   │   ├── employeeCodeGenerator.test.js
-│   │   │   └── csvBuilder.test.js
-│   │   ├── validators/
-│   │   │   ├── employee.validator.test.js
-│   │   │   └── common.validator.test.js
-│   │   └── middleware/
-│   │       ├── auth.middleware.test.js
-│   │       └── errorHandler.middleware.test.js
-│   ├── integration/
-│   │   ├── auth.test.js
-│   │   ├── employee.test.js
-│   │   ├── department.test.js
-│   │   ├── jobTitle.test.js
-│   │   ├── audit.test.js
-│   │   ├── dashboard.test.js
-│   │   └── export.test.js
-│   ├── mocks/
-│   │   └── sequelizeMock.js         # sequelize-mock setup + mock model factories
-│   └── setup.js                     # Jest global setup
-│
-├── database/
-│   ├── migrations/                  # Sequelize CLI migrations
-│   └── seeders/                     # Seed departments, job titles + admin user
-│
-├── .env.example
-├── .sequelizerc                     # Sequelize CLI config paths
-├── jest.config.js
-├── package.json
-└── README.md
+│   └── utils/                       # Pure utility functions
+│       ├── jwt.js
+│       ├── password.js
+│       ├── diffCalculator.js        # Field diff generator
+│       ├── employeeCodeGenerator.js # Sequentially increments EMP-XXXX
+│       └── apiResponse.js           # Standardized response wrappers
 ```
-
-#### SOLID + DRY Principles Applied
-
-| Principle | How It's Applied |
-|-----------|-----------------|
-| **S** — Single Responsibility | Routes only define URL mappings. Controllers only handle HTTP req/res. Services own business logic. Models own data shape. Validators only check input shape. |
-| **O** — Open/Closed | New dashboard metrics → new service method + route. No need to modify existing code. Middleware is composable. New error types → extend `AppError`. |
-| **L** — Liskov Substitution | All services follow consistent method signatures. Any controller can swap service implementations for testing. |
-| **I** — Interface Segregation | Validators are per-domain (auth, employee, common). No monolithic validation file. Controllers don't see ORM internals. |
-| **D** — Dependency Inversion | Controllers depend on service interfaces, not on Sequelize directly. Services receive models via injection (testable with `sequelize-mock`). |
-| **DRY** | `apiResponse.js` — one place for response formatting. `pagination.js` — reused across all list endpoints. `diffCalculator.js` — single diff function for all audit trail entries. `common.validator.js` — shared helpers. `AppError` base class — all custom errors inherit from it. |
 
 ---
 
 ## 5. Key Design Decisions
 
 ### 5.1 Audit Trail: JSONB `changes` column
+- Stores field-level diffs as a JSONB array, recording `field`, `oldValue`, and `newValue`.
+- Excludes system metadata (`id`, `created_at`, `updated_at`, `password_hash`, `employee_code`) from audit logs.
+- Captures full snapshots for `CREATED` events, specific field diffs for `UPDATED` events, and deactivation details for `DELETED` events.
 
-**Decision**: Store field-level diffs as a JSONB array rather than separate rows per field.
+### 5.2 Soft Delete & Reactivation Strategy
+- **Soft Delete**: Marks the employee `is_active = false` and requires fields `deactivation_reason` and `deactivated_on` in a `DELETE /employees/:id` payload. Logs a `DELETED` action in `audit_logs`.
+- **Reactivation**: Performed through `PUT /employees/:id` with `is_active = true` and a `change_reason`. Clears out `deactivated_on` and `deactivation_reason` columns in the database. Logs an `UPDATED` action in `audit_logs`.
 
-**Rationale**:
-- A single audit event (e.g., updating salary + job title) stays as **one row** with all diffs, keeping reads simple.
-- JSONB is queryable in PostgreSQL if needed later.
-- Avoids a separate `audit_log_details` join table which adds complexity for a v1.
+### 5.3 Single Name Attribute
+- Replaced separate `first_name` and `last_name` columns with a single `full_name` attribute on both `users` and `employees` tables. This matches typical search patterns and simplifies database query aggregations.
 
-**Trade-off**: Slightly harder to query "all changes to the salary_local field across all employees" — acceptable for v1 since the UI only shows history per employee.
+### 5.4 2-Character ISO Country Code Enforcement
+- Employees are associated with standard 2-character country codes (e.g. `IN`, `US`, `GB`) instead of arbitrary country names. Enforced via Sequelize validator `len: [2, 2]` on `employees.country` and custom validators in `common.validator.js`.
 
-### 5.2 Soft Delete Strategy
-
-**Decision**: `is_active = false` + `deactivated_on` (DATE) + `deactivation_reason` enum.
-
-- `is_active` is the primary filter for active/inactive queries (indexed).
-- `deactivated_on` stores the **business date** of deactivation (e.g., last working day), while the exact system timestamp is captured in the audit log's `created_at`.
-- `deactivation_reason` captures the **structured** reason (`RESIGNED`, `TERMINATED`, `END_OF_CONTRACT`), while `change_reason` in the audit log captures the **free-text** context.
-- The employee record stays fully intact — all data preserved.
-- `UNIQUE` constraints on `email` and `employee_code` mean a deleted employee's email/code can't be reused. This is intentional for data integrity.
-
-### 5.3 Job Titles as Lookup Table
-
-**Decision**: `job_titles` table with FK from `employees`, same pattern as `departments`.
-
-**Rationale**: Free-text job titles fragment dashboards — "Senior Engineer", "Sr. Engineer", and "Senior Software Engineer" would all appear as separate groups. A lookup table enforces consistency and makes dashboard aggregations accurate.
-
-### 5.4 Users ↔ Employees Link
-
-**Decision**: `user_id` FK (nullable, unique) on `employees` table.
-
-- Nullable because most employees won't have user accounts in v1.
-- Unique because one user account maps to at most one employee (one-to-one).
-- The `users` table includes `first_name` and `last_name` so that audit trail `changedBy` can display the user's name directly without extra join through the employee record.
-- The `user_id` link on employees enables future self-service features without restructuring.
-
-### 5.5 Dashboard Queries — Direct Aggregation vs. Materialized Views
-
-**Decision**: Direct `GROUP BY` aggregation queries for v1.
-
-**Rationale**: With expected data volumes for a single-org HR tool (hundreds to low thousands of employees), direct aggregation is fast enough. Materialized views or caching can be added if performance becomes a concern.
-
-### 5.6 CSV Export — Server-Side Streaming
-
-**Decision**: The CSV export endpoint re-uses the same filtering/sorting logic as the list endpoint but streams a CSV response instead of paginated JSON.
-
-- Uses `Content-Disposition: attachment` header.
-- No pagination — exports all matching records.
-- Streams rows to avoid holding the entire dataset in memory.
-
-### 5.7 Route Ordering: `/export/csv` before `/:id`
-
-Express matches routes in registration order. `/employees/export/csv` must be registered before `/employees/:id`, otherwise `"export"` would be captured as an `:id` param.
-
-### 5.8 Error Handling Strategy
-
-All errors flow through a centralized `errorHandler.middleware.js`. Custom error classes extend a base `AppError` to keep error handling DRY and structured.
-
-**Error class hierarchy**:
-```
-AppError (base)
-├── ValidationError     → 400
-├── AuthenticationError → 401
-├── NotFoundError       → 404
-└── ConflictError       → 409
-```
-
-**How each error type is handled**:
-
-| Error Type | HTTP Code | When Thrown | Example |
-|------------|-----------|-------------|---------|
-| `ValidationError` | `400` | Custom validator fails, missing required field, invalid enum value, invalid ISO country | `{ code: "VALIDATION_ERROR", message: "Invalid gender value", details: [...] }` |
-| `AuthenticationError` | `401` | Missing/expired/invalid JWT, wrong password on login | `{ code: "AUTHENTICATION_ERROR", message: "Token expired" }` |
-| `NotFoundError` | `404` | Employee/department/job title ID not found | `{ code: "NOT_FOUND", message: "Employee not found", details: { id: "uuid" } }` |
-| `ConflictError` | `409` | Duplicate email, duplicate employee code | `{ code: "CONFLICT", message: "Email already exists", details: { field: "email" } }` |
-| `Sequelize errors` | `500` | DB connection failure, constraint violations not caught above | Logged via Winston, generic message to client |
-| `Unknown errors` | `500` | Unhandled exceptions | Logged with full stack trace via Winston, generic message to client |
-
-**Error response format**:
-```json
-{
-  "success": false,
-  "error": {
-    "code": "VALIDATION_ERROR",
-    "message": "Human-readable summary",
-    "details": [ ... ]
-  }
-}
-```
-
-### 5.9 Winston Logging Configuration
-
-**Log format**: Structured JSON with `level`, `timestamp`, and `message` fields.
-
-```json
-{
-  "level": "info",
-  "timestamp": "2026-05-22T12:00:00.000Z",
-  "message": "Employee created",
-  "meta": {
-    "employeeId": "uuid",
-    "employeeCode": "EMP-0042",
-    "userId": "uuid"
-  }
-}
-```
-
-**Log levels and usage**:
-
-| Level | When Used |
-|-------|-----------|
-| `error` | Unhandled errors, DB connection failures, JWT verification failures |
-| `warn` | Validation failures, unauthorized access attempts, deprecated usage |
-| `info` | Request/response logging, successful CRUD operations, audit events |
-| `debug` | SQL queries (dev only), diff calculation details, token payload |
-
-### 5.10 Country Validation with `i18n-iso-countries`
-
-**Decision**: Use the `i18n-iso-countries` npm package to maintain and validate country names on both frontend and backend.
-
-- Backend: `common.validator.js` exposes an `isISO3166Country(name)` function.
-- Frontend: Same package provides the dropdown list.
-- Stored as plain `VARCHAR` in the database.
-- Dashboard aggregations are now guaranteed consistent (no "India" vs "india" fragmentation).
-
----
-
-## 6. Resolved Decisions
-
-| # | Question | Decision |
-|---|----------|----------|
-| Q1 | **Token Expiry** | **24-hour expiry**, no refresh token. Simple for a v1 internal HR tool. |
-| Q2 | **Password Reset** | **Skipped for v1**. Accounts are seeded via CLI/admin script. |
-| Q3 | **Country Field** | **ISO 3166 via `i18n-iso-countries` package**. Enforced on both frontend and backend. Stored as plain text. |
-| Q4 | **Employee Code** | **Auto-generated by backend**. Format: `EMP-0001`, `EMP-0002`, etc. HR manager does not enter it. |
+### 5.5 Background Seeding Script Trigger
+- Backend exposes a `POST /api/v1/seed-employees` route that asynchronously runs the employee seed script in the background (`node scripts/seed-employees.js`) to set up initial data without blocking or timing out connection requests.

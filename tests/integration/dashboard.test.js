@@ -58,7 +58,8 @@ describe('Dashboard Integration Tests', () => {
       hire_date: '2023-05-01',
       department_id: engineeringDept.id,
       job_title_id: devJobTitle.id,
-      country: 'United States',
+      country: 'US',
+      state: 'New York',
       city: 'New York',
       salary_local: 120000.00,
       currency: 'USD',
@@ -78,7 +79,8 @@ describe('Dashboard Integration Tests', () => {
       hire_date: '2023-06-15',
       department_id: engineeringDept.id,
       job_title_id: devJobTitle.id,
-      country: 'Canada',
+      country: 'CA',
+      state: 'Ontario',
       city: 'Toronto',
       salary_local: 100000.00,
       currency: 'USD',
@@ -98,7 +100,8 @@ describe('Dashboard Integration Tests', () => {
       hire_date: '2022-11-01',
       department_id: marketingDept.id,
       job_title_id: marketingJobTitle.id,
-      country: 'United States',
+      country: 'US',
+      state: 'Illinois',
       city: 'Chicago',
       salary_local: 80000.00,
       currency: 'USD',
@@ -118,7 +121,8 @@ describe('Dashboard Integration Tests', () => {
       hire_date: '2024-01-10',
       department_id: engineeringDept.id,
       job_title_id: devJobTitle.id,
-      country: 'United States',
+      country: 'US',
+      state: 'Washington',
       city: 'Seattle',
       salary_local: 90000.00,
       currency: 'USD',
@@ -169,8 +173,8 @@ describe('Dashboard Integration Tests', () => {
       expect(response.body.success).toBe(true);
       expect(response.body.data).toBeInstanceOf(Array);
       
-      const usaData = response.body.data.find(d => d.country === 'United States');
-      const canadaData = response.body.data.find(d => d.country === 'Canada');
+      const usaData = response.body.data.find(d => d.country === 'US');
+      const canadaData = response.body.data.find(d => d.country === 'CA');
 
       expect(usaData).toBeDefined();
       expect(Number(usaData.headcount)).toBe(2);
@@ -219,8 +223,8 @@ describe('Dashboard Integration Tests', () => {
       expect(response.body.success).toBe(true);
       expect(response.body.data).toBeInstanceOf(Array);
 
-      const usaRow = response.body.data.find(r => r.country === 'United States');
-      const canadaRow = response.body.data.find(r => r.country === 'Canada');
+      const usaRow = response.body.data.find(r => r.country === 'US');
+      const canadaRow = response.body.data.find(r => r.country === 'CA');
 
       expect(usaRow).toBeDefined();
       expect(Number(usaRow.Engineering.headcount)).toBe(1);
@@ -269,8 +273,8 @@ describe('Dashboard Integration Tests', () => {
       expect(response.body.success).toBe(true);
       expect(response.body.data).toBeInstanceOf(Array);
 
-      const usaRow = response.body.data.find(r => r.country === 'United States');
-      const canadaRow = response.body.data.find(r => r.country === 'Canada');
+      const usaRow = response.body.data.find(r => r.country === 'US');
+      const canadaRow = response.body.data.find(r => r.country === 'CA');
 
       expect(usaRow).toBeDefined();
       expect(Number(usaRow['Software Engineer'].headcount)).toBe(1);

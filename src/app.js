@@ -30,7 +30,7 @@ app.use(cors({
 // Log requests
 app.use(requestLogger);
 
-app.use('/health-check', (req, res) => {
+app.get('/health-check', (req, res) => {
   return res.send('Salary management BE server running');
 });
 

@@ -1,0 +1,20 @@
+Prompt used to generate the requirements.
+Think like a product manager. Task is to work on a simple and usable salary management application for HR managers. It should have following features.
+The app should support following features.
+- Add, delete, update, list and view employees.
+- Delete would do a soft delete.
+- Dashboards to show various metrics like min, max and average by departments, countries, job title.
+- Track very update to the employee entity.
+Ensure that the app is simple and minimal. Suggest additional features by thinking like a HR manager and useful dashboard metrics. 
+
+Prompt used to generate design system and wireframes.
+Think like a UI/UX designer and create wire-frames and design system for the requirements in the product requirements file.
+
+Prompt used to generate architecture diagrams and designing DB, APIs.
+Think as a principal software engineer and design API routes, database structure and architecture diagrams for the requirements mentioned in the product requirements file in the project folder. Ask me required questions as per the need. The app will have a frontend and a backend.
+
+Prompt used to start backend implementation.
+Work like a senior software engineer and start phase - 1 of implementation from implementation-plan in docs/backend folder. Keep in mind the architecture-and-design.md doc while working on the implementation.
+
+Prompt used to start frontend implementation.
+Think like a senior software engineer and create implementation plan for frontend. APIs are not ready yet but you can refer the docs in this folder and the salary-management-be folder for the API contracts and other details. Wireframes are present in this folder. Initially you can work with sample data and then once APIs are ready we can integrate them. Ensure best development practices are followed and make sure performance is optimised.
